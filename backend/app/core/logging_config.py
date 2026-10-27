@@ -1,21 +1,25 @@
-"""Configuração de logging estruturado com Correlation-ID."""
+"""Configuração de logging estruturado com Correlation-ID seguro."""
 
 import logging
 import sys
 
-def setup_logging(level: str = "INFO"):
-    logging.basicConfig(
-        level=level,
-        format="%(asctime)s [%(levelname)s] [%(name)s] [ReqID: %(correlation_id)s] %(message)s",
-        handlers=[logging.StreamHandler(sys.stdout)],
-    )
-
-class CorrelationFilter(logging.Filter):
-    def __init__(self, correlation_id: str = "SYSTEM"):
-        super().__init__()
-        self.correlation_id = correlation_id
-
-    def filter(self, record):
+class SafeCorrelationFormatter(logging.Formatter):
+    def format(self, record):
         if not hasattr(record, "correlation_id"):
-            record.correlation_id = self.correlation_id
-        return True
+            record.correlation_id = "SYSTEM"
+        return super().format(record)
+
+def setup_logging(level: str = "INFO"):
+    handler = logging.StreamHandler(sys.stdout)
+    formatter = SafeCorrelationFormatter(
+        "%(asctime)s [%(levelname)s] [%(name)s] [ReqID: %(correlation_id)s] %(message)s"
+    )
+    handler.setFormatter(formatter)
+    
+    root = logging.getLogger()
+    root.setLevel(level)
+    # Evita duplicação de handlers
+    if not root.handlers:
+        root.addHandler(handler)
+    else:
+        root.handlers[0] = handler
