@@ -1,0 +1,13 @@
+# Virtualenv & Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node
+node_modules/
+dist/
+.vite/
+
+# Superpowers scratch
+.superpowers/sdd/
