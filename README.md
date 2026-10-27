@@ -1,107 +1,76 @@
-# 🇧🇷 Guia do Turista Inteligente (Flask + HTTPX + Google Auth + Gemini AI)
+# Guia do Turista Inteligente v2 🚀
+### Microsserviço FastAPI ASGI & SPA React 19 + Vite
 
-Aplicação web desenvolvida com o microframework **Flask** e Python moderno para orquestração de APIs externas com autenticação via **Google Identity Services (OAuth JWT)**, gerando roteiros de viagem com dados meteorológicos, cálculo de percurso rodoviário e guia turístico & culinário com inteligência artificial.
+Projeto prático desenvolvido para a disciplina de **Automação Web em Python (Unidade II)** do **Prof. Maykol Sampaio**.
 
 ---
 
-## 🚀 Como Executar o Projeto Localmente
+## 👥 Equipe e Divisão de Papéis
 
-### 1. Clonar o Repositório e Acessar a Pasta
+| Integrante | Papel | Módulos Principais |
+|---|---|---|
+| **Maria Clara** | Aluno 1 — Frontend Developer | SPA React 19, Leaflet, Geolocation Haversine (>400 km), Sessão Híbrida e Design System M3 |
+| **Micael** | Aluno 2 — Backend Core Engineer | `main.py`, router `/planejar`, concorrência dupla com `asyncio.gather()`, Lifespan Pool e Circuit Breakers |
+| **Carlos** | Aluno 3 — Data & Altimetry Engineer | Contratos Pydantic v2 com `@field_validator`, Open-Elevation, penalização de consumo e custos/rateio |
+| **Roger** | Aluno 4 — DevOps, QA & Streaming Lead | Streaming SSE com Gemini AI, XML GPX 1.1, lock HTTP 409, métricas Prometheus e suítes de testes |
+
+Guias detalhados com o que cada aluno deve apresentar e defender estão na pasta [`docs/apresentacao/`](docs/apresentacao/).
+
+---
+
+## ⚡ Como Executar a Aplicação Completa
+
+Abra dois terminais na raiz do projeto:
+
+### Terminal 1 — Backend FastAPI (`:8001`)
+```bash
+cd backend
+# Ativar o ambiente virtual:
+source .venv/bin/activate
+
+# Iniciar o servidor com recarregamento automático na porta 8001:
+uvicorn app.main:app --reload --port 8001
+```
+- **API REST Online:** [http://localhost:8001](http://localhost:8001)
+- **Documentação Swagger UI:** [http://localhost:8001/docs](http://localhost:8001/docs)
+- **Documentação ReDoc:** [http://localhost:8001/redoc](http://localhost:8001/redoc)
+- **Probes de Saúde:** [http://localhost:8001/healthz](http://localhost:8001/healthz) e [http://localhost:8001/readyz](http://localhost:8001/readyz)
+- **Métricas Prometheus:** [http://localhost:8001/metrics](http://localhost:8001/metrics)
+
+---
+
+### Terminal 2 — Frontend SPA React 19 (`:5173`)
+```bash
+cd frontend
+# Iniciar o servidor de desenvolvimento Vite:
+npm run dev
+```
+- **Aplicação Web:** [http://localhost:5173](http://localhost:5173)
+
+---
+
+## 🧪 Como Executar a Suíte de Testes Automatizados
+
+Ambas as suítes contam com 100% de aprovação:
 
 ```bash
-git clone https://github.com/maykolsampaio/guia-turista-inteligente.git
-cd guia-turista-inteligente
+# 1. Testes do Backend (21 testes):
+cd backend
+PYTHONPATH=. .venv/bin/pytest tests/ -v
+
+# 2. Testes do Frontend (6 testes):
+cd ../frontend
+npm test
 ```
 
 ---
 
-## 2. Criar e Ativar o Ambiente Virtual (`.venv`)
+## 🏛️ Funcionalidades Principais
 
-=== "Linux / macOS"
-    ```bash
-    python3 -m venv .venv
-    source .venv/bin/activate
-    ```
-
-=== "Windows (PowerShell)"
-    ```powershell
-    python -m venv .venv
-    .\.venv\Scripts\Activate.ps1
-    ```
-
----
-
-### 3. Instalar as Dependências
-
-```bash
-pip install --upgrade pip
-pip install -r requirements.txt
-```
-
----
-
-### 4. Configurar as Chaves e Variáveis de Ambiente
-
-Configure as variáveis no seu terminal:
-
-=== "Linux / macOS"
-    ```bash
-    export GEMINI_API_KEY="SUA_CHAVE_GEMINI_AQUI"
-    export GOOGLE_CLIENT_ID="776335673676-dk7od4ljhh43bio4bppf94i8ou0u9v9i.apps.googleusercontent.com"
-    export PORT="8001"
-    ```
-
-=== "Windows (PowerShell)"
-    ```powershell
-    $env:GEMINI_API_KEY="SUA_CHAVE_GEMINI_AQUI"
-    $env:GOOGLE_CLIENT_ID="776335673676-dk7od4ljhh43bio4bppf94i8ou0u9v9i.apps.googleusercontent.com"
-    $env:PORT="8001"
-    ```
-
-> **Obtenção da Chave Gemini:** Acesse o [Google AI Studio](https://aistudio.google.com/), crie sua chave e defina na variável `GEMINI_API_KEY`.
-
----
-
-### 5. Iniciar o Servidor Flask
-
-```bash
-python app.py
-```
-
-Acesse a aplicação no navegador em:  
-👉 **`http://localhost:8001`**
-
----
-
-## 📂 Estrutura do Projeto
-
-```text
-├── app.py                 # [A IMPLEMENTAR] Aplicação Flask (Autenticação Google no Python com Sessão, SSR e Rotas)
-├── config.py              # Constantes, UFs do Brasil, Client ID do Google e variáveis de ambiente
-├── services.py            # [A IMPLEMENTAR] Integrações com APIs externas via HTTPX (Open-Meteo, OSRM e validação de token Google OAuth)
-├── planejamento.py        # [A IMPLEMENTAR] Módulo de IA Gemini para geração de guia turístico e gastronomia
-├── templates/
-│   └── index.html         # Frontend Server-Side Rendering (Jinja2, Google Login URI, Cards e Accordion)
-├── static/
-│   ├── css/style.css      # Estilização responsiva em CSS
-│   ├── js/app.js          # Comportamento de interface (Accordion e bloqueio de cliques)
-│   └── data/
-│       ├── estados_brasil.json # Mapeamento oficial das 27 UFs do Brasil
-│       └── viagens.json        # Persistência em JSON dos roteiros dos usuários logados
-├── requirements.txt       # Lista de dependências Python
-└── README.md              # Documentação e instruções de execução
-```
-
----
-
-## 🧪 Qualidade de Código e Linter
-
-Para validar o código com as ferramentas da disciplina:
-
-```bash
-# Formatação e checagem de boas práticas (PEP 8)
-ruff check . --fix
-
-# Checagem estática de tipos (Type Hints)
-mypy app.py services.py planejamento.py config.py
-```
+1. **Orquestração Concorrente ASGI:** Duplo `asyncio.gather()` para geocodificação e consulta de clima/rota em paralelo, reduzindo o tempo de resposta para menos de 800 ms.
+2. **Streaming em Tempo Real (SSE):** O endpoint `/stream-guia` transmite parágrafos de inteligência artificial progressivamente sem reter a renderização do navegador.
+3. **Mapa Interativo Leaflet:** Traçado dinâmico da rodovia com marcadores de postos de combustível e eletropostos calculados por autonomia com margem de segurança de ~18%.
+4. **Altimetria e Topografia:** Consulta à Open-Elevation para calcular desnível líquido e penalização altimétrica percentual no consumo.
+5. **Calculadora e Rateio entre Passageiros:** Divisão de despesas de combustível/energia e pedágios regionais para até 8 passageiros.
+6. **Sessão Híbrida Não-Destrutiva:** Alternância livre entre conta Google conectada e modo visitante temporário com TTL de 2 horas.
+7. **Exportação GPX 1.1:** Download de arquivo XML padronizado internacionalmente para navegadores GPS físicos.
