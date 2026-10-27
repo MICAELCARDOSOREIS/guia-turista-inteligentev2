@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     OSRM_BASE_URL: str = "https://router.project-osrm.org"
     OPEN_ELEVATION_BASE_URL: str = "https://api.open-elevation.com/api/v1"
 
+    # n8n Orchestrator Webhook
+    N8N_WEBHOOK_URL: str = "https://n8n-363358277608.us-west1.run.app/webhook/turismo-novo-ponto"
+    N8N_WEBHOOK_TEST_URL: str = "https://n8n-363358277608.us-west1.run.app/webhook-test/turismo-novo-ponto"
+
     # CORS
     CORS_ORIGINS: list[str] = [
         "http://localhost:5173",

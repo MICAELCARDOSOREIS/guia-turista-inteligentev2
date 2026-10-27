@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import get_settings
 from app.core.logging_config import setup_logging
-from app.routers import auth, roteiros, telemetria
+from app.routers import auth, roteiros, telemetria, turismo
 
 settings = get_settings()
 setup_logging()
@@ -100,4 +100,6 @@ async def raiz():
 # 5. Roteadores Modulares
 app.include_router(auth.router, prefix=settings.API_V1_PREFIX)
 app.include_router(roteiros.router, prefix=settings.API_V1_PREFIX)
+app.include_router(turismo.router, prefix=settings.API_V1_PREFIX)
+app.include_router(turismo.router)  # Rota direta /turismo/pontos
 app.include_router(telemetria.router)

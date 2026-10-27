@@ -1,0 +1,192 @@
+{
+  "name": "Guia do Turista Inteligente - Workflow n8n",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "turismo-novo-ponto",
+        "responseMode": "onReceived",
+        "responseData": "allEntries",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "1d8f8045-884e-4f05-8e7c-b248a3d5b001",
+      "name": "Webhook - Novo Ponto",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        200,
+        300
+      ],
+      "webhookId": "turismo-novo-ponto"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Normalização e extração robusta das coordenadas geográficas\nconst item = $input.first().json;\nconst body = item.body || item;\n\nconst lat = parseFloat(body.latitude);\nconst lon = parseFloat(body.longitude);\n\nif (isNaN(lat) || isNaN(lon)) {\n  throw new Error(`Coordenadas inválidas recebidas: latitude=${body.latitude}, longitude=${body.longitude}`);\n}\n\nreturn [{\n  json: {\n    id: body.id || 'ponto-' + Date.now(),\n    nome: body.nome || 'Ponto Turístico Não Informado',\n    cidade: body.cidade || 'Teresina',\n    uf: (body.uf || 'PI').toUpperCase(),\n    latitude: lat,\n    longitude: lon,\n    categoria: body.categoria || 'Geral',\n    descricao: body.descricao || '',\n    timestamp: body.timestamp || new Date().toISOString()\n  }\n}];"
+      },
+      "id": "2b7e9156-995f-4e16-9f8d-c359b4e6c002",
+      "name": "Normalização e Coordenadas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.open-meteo.com/v1/forecast?latitude={{ $json.latitude }}&longitude={{ $json.longitude }}&current=temperature_2m,precipitation",
+        "options": {}
+      },
+      "id": "3c8f0267-aa60-4f27-a09e-d460c5f7d003",
+      "name": "Open-Meteo Weather API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-temp",
+              "leftValue": "={{ $json.current.temperature_2m }}",
+              "rightValue": 32,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            },
+            {
+              "id": "cond-chuva",
+              "leftValue": "={{ $json.current.precipitation }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "or"
+        }
+      },
+      "id": "4d901378-bb71-4038-b1af-e571d608e004",
+      "name": "Temperatura >= 32°C ou Chuva?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        920,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "model": "models/gemini-1.5-flash",
+        "prompt": "=Você é o assistente oficial do Guia do Turista Inteligente.\nO ponto turístico '{{ $('Normalização e Coordenadas').item.json.nome }}' em {{ $('Normalização e Coordenadas').item.json.cidade }}-{{ $('Normalização e Coordenadas').item.json.uf }} está sob condições climáticas adversas:\nTemperatura: {{ $json.current.temperature_2m }}°C | Precipitação: {{ $json.current.precipitation }}mm.\n\nInstrução estrita: Escreva EXATAMENTE 3 LINHAS com recomendações didáticas, acolhedoras e de segurança climática (hidratação, proteção solar ou prevenção contra chuva) para o visitante.",
+        "options": {
+          "temperature": 0.4
+        }
+      },
+      "id": "5ea12489-cc82-4149-c2b0-f682e719f005",
+      "name": "Gemini AI - Alerta de Clima",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "model": "models/gemini-1.5-flash",
+        "prompt": "=Você é o assistente oficial do Guia do Turista Inteligente.\nO ponto turístico '{{ $('Normalização e Coordenadas').item.json.nome }}' em {{ $('Normalização e Coordenadas').item.json.cidade }}-{{ $('Normalização e Coordenadas').item.json.uf }} está com excelente tempo para visitas:\nTemperatura: {{ $json.current.temperature_2m }}°C | Precipitação: {{ $json.current.precipitation }}mm.\n\nInstrução estrita: Escreva EXATAMENTE 3 LINHAS com um roteiro inspirador ao ar livre, destacando o melhor momento para caminhada e contemplação.",
+        "options": {
+          "temperature": 0.6
+        }
+      },
+      "id": "6fb23590-dd93-4250-d3c1-0793f82a0006",
+      "name": "Gemini AI - Roteiro ao Ar Livre",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        420
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook - Novo Ponto": {
+      "main": [
+        [
+          {
+            "node": "Normalização e Coordenadas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalização e Coordenadas": {
+      "main": [
+        [
+          {
+            "node": "Open-Meteo Weather API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Open-Meteo Weather API": {
+      "main": [
+        [
+          {
+            "node": "Temperatura >= 32°C ou Chuva?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Temperatura >= 32°C ou Chuva?": {
+      "main": [
+        [
+          {
+            "node": "Gemini AI - Alerta de Clima",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gemini AI - Roteiro ao Ar Livre",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    {
+      "name": "Guia Turista Inteligente"
+    },
+    {
+      "name": "FastAPI + n8n"
+    }
+  ]
+}
