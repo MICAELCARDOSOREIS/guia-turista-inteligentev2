@@ -25,15 +25,18 @@ export default function RoteiroForm({ onSubmit, carregando }) {
   
   const [destinosProximos, setDestinosProximos] = useState([]);
   const [buscandoGps, setBuscandoGps] = useState(false);
+  const [erroValidacao, setErroValidacao] = useState(null);
 
   const handleDetectarGps = async () => {
     setBuscandoGps(true);
+    setErroValidacao(null);
     try {
       const loc = await obterLocalizacaoAtual();
       const proximos = filtrarDestinosPorRaio(loc.lat, loc.lon, DESTINOS_SUGERIDOS, 4);
       setDestinosProximos(proximos);
-    } catch (_) {}
-    finally {
+    } catch (_) {
+      setErroValidacao('Não foi possível obter a localização via GPS. Preencha os municípios manualmente.');
+    } finally {
       setBuscandoGps(false);
     }
   };
@@ -41,6 +44,12 @@ export default function RoteiroForm({ onSubmit, carregando }) {
   const handleSubmit = (e) => {
     e.preventDefault();
     if (carregando) return;
+    setErroValidacao(null);
+
+    if (!origemCidade.trim() || !destinoCidade.trim() || origemUf.trim().length < 2 || destinoUf.trim().length < 2) {
+      setErroValidacao('Informe município e UF válidos para origem e destino.');
+      return;
+    }
 
     onSubmit({
       origem_cidade: origemCidade.trim(),
@@ -71,6 +80,7 @@ export default function RoteiroForm({ onSubmit, carregando }) {
           onClick={handleDetectarGps}
           className="btn-outline"
           disabled={buscandoGps}
+          aria-busy={buscandoGps}
           title="Buscar destinos mais próximos com base na fórmula de Haversine"
           style={{ fontSize: '0.75rem', padding: '0.35rem 0.65rem' }}
         >
@@ -100,7 +110,7 @@ export default function RoteiroForm({ onSubmit, carregando }) {
         </div>
       )}
 
-      <form onSubmit={handleSubmit}>
+      <form onSubmit={handleSubmit} aria-busy={carregando} noValidate>
         {/* Origem e Destino */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 90px', gap: '0.5rem' }}>
           <div className="form-group">
@@ -156,15 +166,16 @@ export default function RoteiroForm({ onSubmit, carregando }) {
 
         {/* Tipo de Motor / Propulsão */}
         <div className="form-group">
-          <label className="form-label">Tipo de Propulsão</label>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+          <span id="propulsaoLabel" className="form-label">Tipo de Propulsão</span>
+          <div role="group" aria-labelledby="propulsaoLabel" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
             <button
               type="button"
               className="btn-outline"
+              aria-pressed={tipoPropulsao === 'combustao'}
               style={{
                 borderColor: tipoPropulsao === 'combustao' ? 'var(--accent-primary)' : 'var(--border-color)',
-                background: tipoPropulsao === 'combustao' ? 'rgba(56, 189, 248, 0.15)' : 'transparent',
-                fontWeight: tipoPropulsao === 'combustao' ? '700' : '400',
+                background: tipoPropulsao === 'combustao' ? 'rgba(15, 108, 189, 0.14)' : 'var(--bg-secondary)',
+                fontWeight: tipoPropulsao === 'combustao' ? '700' : '500',
               }}
               onClick={() => {
                 setTipoPropulsao('combustao');
@@ -178,10 +189,11 @@ export default function RoteiroForm({ onSubmit, carregando }) {
             <button
               type="button"
               className="btn-outline"
+              aria-pressed={tipoPropulsao === 'ev'}
               style={{
                 borderColor: tipoPropulsao === 'ev' ? 'var(--accent-secondary)' : 'var(--border-color)',
-                background: tipoPropulsao === 'ev' ? 'rgba(16, 185, 129, 0.15)' : 'transparent',
-                fontWeight: tipoPropulsao === 'ev' ? '700' : '400',
+                background: tipoPropulsao === 'ev' ? 'rgba(16, 124, 16, 0.14)' : 'var(--bg-secondary)',
+                fontWeight: tipoPropulsao === 'ev' ? '700' : '500',
               }}
               onClick={() => {
                 setTipoPropulsao('ev');
@@ -264,11 +276,27 @@ export default function RoteiroForm({ onSubmit, carregando }) {
           </div>
         </div>
 
+        {erroValidacao && (
+          <div
+            role="alert"
+            aria-live="assertive"
+            style={{
+              color: 'var(--accent-danger)',
+              fontSize: '0.85rem',
+              fontWeight: 600,
+              marginBottom: '8px',
+            }}
+          >
+            {erroValidacao}
+          </div>
+        )}
+
         {/* Botão com bloqueio idempotente */}
         <button
           type="submit"
           className="btn-primary"
           disabled={carregando}
+          aria-busy={carregando}
           style={{ marginTop: '0.75rem' }}
         >
           {carregando ? '⏳ Processando Rota & IA...' : '🚀 Planejar Roteiro Inteligente'}

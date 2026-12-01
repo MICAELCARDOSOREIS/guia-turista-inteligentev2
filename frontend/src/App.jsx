@@ -113,6 +113,10 @@ export default function App() {
   return (
     <ErrorBoundary>
       <div className="app-layout">
+        <a href="#conteudo-principal" className="skip-link">
+          Pular para o conteúdo principal
+        </a>
+
         <Header
           usuario={usuario}
           googleSalvo={googleSalvo}
@@ -134,24 +138,26 @@ export default function App() {
 
         {/* Barra de Idioma no Layout/Header */}
         <div
+          role="region"
+          aria-label="Preferência de idioma"
           style={{
             background: 'var(--bg-secondary)',
             borderBottom: '1px solid var(--border-color)',
-            padding: '0.45rem 1.25rem',
+            padding: '8px 24px',
             display: 'flex',
             justifyContent: 'flex-end',
             alignItems: 'center',
-            gap: '0.5rem',
+            gap: '8px',
           }}
         >
-          <label htmlFor="seletorIdioma" style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+          <label htmlFor="seletorIdioma" style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
             🌐 Idioma:
           </label>
           <select
             id="seletorIdioma"
             aria-label="Seletor de idioma"
             className="form-select"
-            style={{ width: 'auto', padding: '0.2rem 0.6rem', fontSize: '0.82rem' }}
+            style={{ width: 'auto', padding: '4px 12px', fontSize: '0.85rem' }}
             value={idioma}
             onChange={(e) => {
               const novoIdioma = e.target.value;
@@ -165,16 +171,21 @@ export default function App() {
               </option>
             ))}
           </select>
+          <span className="sr-only" role="status" aria-live="polite">
+            Idioma ativo: {idioma}
+          </span>
         </div>
 
         {!isOnline && (
           <div
+            role="status"
+            aria-live="polite"
             style={{
               background: 'var(--accent-danger)',
               color: '#ffffff',
               textAlign: 'center',
-              padding: '0.4rem',
-              fontSize: '0.85rem',
+              padding: '8px 16px',
+              fontSize: '0.875rem',
               fontWeight: 600,
             }}
           >
@@ -182,7 +193,7 @@ export default function App() {
           </div>
         )}
 
-        <main className="container app-main">
+        <main id="conteudo-principal" tabIndex={-1} className="container app-main">
           {/* Coluna Esquerda: Formulário de Parâmetros e Histórico */}
           <aside style={{ display: 'flex', flexDirection: 'column' }}>
             <RoteiroForm onSubmit={planejarViagem} carregando={carregando} />

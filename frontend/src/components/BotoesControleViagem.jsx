@@ -32,7 +32,19 @@ export default function BotoesControleViagem({
 
   const handleEnviarMulticanal = async (e) => {
     e.preventDefault();
-    if (!canalAtivo || !destinatario.trim() || emEnvio) return;
+    if (!canalAtivo || emEnvio) return;
+
+    const dest = destinatario.trim();
+    if (!dest || dest.length < 3) {
+      setStatusEnvio({
+        tipo: 'error',
+        mensagem:
+          canalAtivo === 'email'
+            ? 'Informe um endereço de e-mail válido.'
+            : 'Informe um número de WhatsApp válido com DDD.',
+      });
+      return;
+    }
 
     const payload = {
       roteiro_id: String(roteiro.id || `${roteiro.origem}-${roteiro.destino}`),
@@ -132,17 +144,23 @@ export default function BotoesControleViagem({
       {canalAtivo && (
         <form
           onSubmit={handleEnviarMulticanal}
+          aria-busy={emEnvio}
+          noValidate
           style={{
             display: 'flex',
-            gap: '0.5rem',
+            gap: '8px',
             alignItems: 'center',
             background: 'var(--bg-secondary)',
-            padding: '0.65rem',
+            padding: '8px',
             borderRadius: 'var(--radius-sm)',
             border: '1px solid var(--border-color)',
           }}
         >
+          <label htmlFor="destinatarioMulticanal" className="sr-only">
+            {canalAtivo === 'email' ? 'E-mail de destino' : 'WhatsApp de destino'}
+          </label>
           <input
+            id="destinatarioMulticanal"
             type={canalAtivo === 'email' ? 'email' : 'tel'}
             className="form-input"
             placeholder={
@@ -150,13 +168,18 @@ export default function BotoesControleViagem({
                 ? 'Digite o e-mail de destino...'
                 : 'Digite o WhatsApp com DDD (ex: 86999990000)...'
             }
-            aria-label={canalAtivo === 'email' ? 'E-mail de destino' : 'WhatsApp de destino'}
             value={destinatario}
             onChange={(e) => setDestinatario(e.target.value)}
             required
             style={{ flex: 1, marginBottom: 0 }}
           />
-          <button type="submit" className="btn-primary" disabled={emEnvio} style={{ width: 'auto', padding: '0.5rem 0.9rem' }}>
+          <button
+            type="submit"
+            className="btn-primary"
+            disabled={emEnvio}
+            aria-busy={emEnvio}
+            style={{ width: 'auto', padding: '8px 16px' }}
+          >
             {emEnvio ? 'Enviando...' : 'Despachar'}
           </button>
         </form>
@@ -164,12 +187,13 @@ export default function BotoesControleViagem({
 
       {statusEnvio && (
         <div
-          role="status"
+          role={statusEnvio.tipo === 'error' ? 'alert' : 'status'}
+          aria-live={statusEnvio.tipo === 'error' ? 'assertive' : 'polite'}
           style={{
-            fontSize: '0.8rem',
-            padding: '0.45rem 0.65rem',
+            fontSize: '0.85rem',
+            padding: '8px 12px',
             borderRadius: 'var(--radius-sm)',
-            background: statusEnvio.tipo === 'success' ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
+            background: statusEnvio.tipo === 'success' ? 'rgba(16, 124, 16, 0.12)' : 'rgba(197, 15, 31, 0.12)',
             color: statusEnvio.tipo === 'success' ? 'var(--accent-secondary)' : 'var(--accent-danger)',
           }}
         >

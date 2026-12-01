@@ -147,6 +147,9 @@ export default function ChatRoteiro({ roteiro, idioma = 'pt-BR', userId = 'guest
 
       {/* Histórico de Mensagens */}
       <div
+        role="log"
+        aria-live="polite"
+        aria-label="Histórico da conversa com o assistente"
         style={{
           background: 'var(--bg-secondary)',
           borderRadius: 'var(--radius-sm)',
@@ -194,18 +197,27 @@ export default function ChatRoteiro({ roteiro, idioma = 'pt-BR', userId = 'guest
       )}
 
       {/* Formulário de Envio */}
-      <form onSubmit={handleEnviar} style={{ display: 'flex', gap: '0.5rem' }}>
+      <form onSubmit={handleEnviar} aria-busy={enviando} style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+        <label htmlFor="chatMensagemInput" className="sr-only">
+          Mensagem para o assistente de roteiro
+        </label>
         <input
+          id="chatMensagemInput"
           type="text"
           className="form-input"
           placeholder={`Pergunte ou peça ajustes para ${roteiro.destino}...`}
-          aria-label="Mensagem para o assistente de roteiro"
           value={mensagem}
           onChange={(e) => setMensagem(e.target.value)}
           disabled={enviando}
           style={{ flex: 1, marginBottom: 0 }}
         />
-        <button type="submit" className="btn-primary" disabled={enviando || !mensagem.trim()} style={{ width: 'auto', padding: '0.5rem 1rem' }}>
+        <button
+          type="submit"
+          className="btn-primary"
+          disabled={enviando || !mensagem.trim()}
+          aria-busy={enviando}
+          style={{ width: 'auto', padding: '8px 16px' }}
+        >
           {enviando ? 'Pensando...' : 'Enviar'}
         </button>
       </form>
