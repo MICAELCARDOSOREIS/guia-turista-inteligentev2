@@ -1,0 +1,74 @@
+{
+  "name": "Guia do Turista Inteligente - DLQ Alertas Telegram",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "turismo-dlq",
+        "responseMode": "onReceived",
+        "responseData": "allEntries",
+        "options": {
+          "responseCode": 202
+        }
+      },
+      "id": "dlq-node-01",
+      "name": "Webhook - turismo-dlq",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [200, 300],
+      "webhookId": "turismo-dlq"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nconst body = item.body || item;\n\nconst traceId = body.trace_id || 'sem-trace-id';\nconst origem = body.origem || 'desconhecida';\nconst endpoint = body.endpoint || '/';\nconst erro = body.erro || 'Erro não especificado';\nconst stack = (body.stack_trace || 'Sem stack trace').slice(0, 800);\nconst timestamp = body.timestamp || new Date().toISOString();\n\nconst mensagemMarkdown = [\n  '🚨 *ALERTA DLQ — Guia do Turista Inteligente*',\n  `*Trace ID:* \\`${traceId}\\``,\n  `*Origem:* ${origem}`,\n  `*Endpoint:* \\`${endpoint}\\``,\n  `*Horário:* ${timestamp}`,\n  `*Erro:* ${erro}`,\n  '',\n  '*Stack Trace:*',\n  '```',\n  stack,\n  '```'\n].join('\\n');\n\nreturn [{ json: { traceId, mensagemMarkdown } }];"
+      },
+      "id": "dlq-node-02",
+      "name": "Formatar Alerta Markdown",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_SUPPORT_CHAT_ID || 'CONFIGURE_CHAT_ID' }}",
+        "text": "={{ $json.mensagemMarkdown }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "dlq-node-03",
+      "name": "Telegram - Alerta Equipe Técnica",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [740, 300]
+    }
+  ],
+  "connections": {
+    "Webhook - turismo-dlq": {
+      "main": [
+        [
+          {
+            "node": "Formatar Alerta Markdown",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formatar Alerta Markdown": {
+      "main": [
+        [
+          {
+            "node": "Telegram - Alerta Equipe Técnica",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

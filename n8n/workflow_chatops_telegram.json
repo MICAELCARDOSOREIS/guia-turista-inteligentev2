@@ -1,0 +1,201 @@
+{
+  "name": "Guia do Turista Inteligente - ChatOps Telegram",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": ["message"]
+      },
+      "id": "chatops-node-01",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.1,
+      "position": [180, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const msg = $input.first().json.message || {};\nconst chatId = String(msg.chat?.id || '');\nconst texto = (msg.text || '').trim().toLowerCase();\nconst chatAutorizado = String($env.TELEGRAM_SUPPORT_CHAT_ID || chatId);\n\nif (!chatId || chatId !== chatAutorizado) {\n  throw new Error(`Chat ID não autorizado para ChatOps: ${chatId}`);\n}\n\nconst comando = texto.split(' ')[0];\nreturn [{ json: { chatId, comando, autorizado: true } }];"
+      },
+      "id": "chatops-node-02",
+      "name": "Validar Chat ID e Comando",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [420, 300]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.comando }}",
+                    "rightValue": "/status",
+                    "operator": { "type": "string", "operation": "equals" }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "status"
+            },
+            {
+              "conditions": {
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.comando }}",
+                    "rightValue": "/uptime",
+                    "operator": { "type": "string", "operation": "equals" }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "uptime"
+            },
+            {
+              "conditions": {
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.comando }}",
+                    "rightValue": "/telemetria",
+                    "operator": { "type": "string", "operation": "equals" }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "telemetria"
+            },
+            {
+              "conditions": {
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.comando }}",
+                    "rightValue": "/testardlq",
+                    "operator": { "type": "string", "operation": "equals" }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "testardlq"
+            }
+          ]
+        }
+      },
+      "id": "chatops-node-03",
+      "name": "Switch de Comandos",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "url": "={{ ($env.FASTAPI_BASE_URL || 'http://localhost:8001') + '/api/v1/suporte/status' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "X-Support-Key", "value": "={{ $env.SUPPORT_API_KEY || 'guia-turista-support-key-2026' }}" }
+          ]
+        }
+      },
+      "id": "chatops-node-04a",
+      "name": "FastAPI - /status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [940, 120]
+    },
+    {
+      "parameters": {
+        "url": "={{ ($env.FASTAPI_BASE_URL || 'http://localhost:8001') + '/api/v1/suporte/uptime' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "X-Support-Key", "value": "={{ $env.SUPPORT_API_KEY || 'guia-turista-support-key-2026' }}" }
+          ]
+        }
+      },
+      "id": "chatops-node-04b",
+      "name": "FastAPI - /uptime",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [940, 240]
+    },
+    {
+      "parameters": {
+        "url": "={{ ($env.FASTAPI_BASE_URL || 'http://localhost:8001') + '/api/v1/suporte/telemetria' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "X-Support-Key", "value": "={{ $env.SUPPORT_API_KEY || 'guia-turista-support-key-2026' }}" }
+          ]
+        }
+      },
+      "id": "chatops-node-04c",
+      "name": "FastAPI - /telemetria",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [940, 360]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.FASTAPI_BASE_URL || 'http://localhost:8001') + '/api/v1/suporte/testardlq' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "X-Support-Key", "value": "={{ $env.SUPPORT_API_KEY || 'guia-turista-support-key-2026' }}" }
+          ]
+        }
+      },
+      "id": "chatops-node-04d",
+      "name": "FastAPI - /testardlq",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [940, 480]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Validar Chat ID e Comando').item.json.chatId }}",
+        "text": "={{ '🤖 *ChatOps (' + $('Validar Chat ID e Comando').item.json.comando + ')*\\n```json\\n' + JSON.stringify($json, null, 2) + '\\n```' }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "chatops-node-05",
+      "name": "Telegram - Responder Suporte",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [1220, 300]
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [[{ "node": "Validar Chat ID e Comando", "type": "main", "index": 0 }]]
+    },
+    "Validar Chat ID e Comando": {
+      "main": [[{ "node": "Switch de Comandos", "type": "main", "index": 0 }]]
+    },
+    "Switch de Comandos": {
+      "main": [
+        [{ "node": "FastAPI - /status", "type": "main", "index": 0 }],
+        [{ "node": "FastAPI - /uptime", "type": "main", "index": 0 }],
+        [{ "node": "FastAPI - /telemetria", "type": "main", "index": 0 }],
+        [{ "node": "FastAPI - /testardlq", "type": "main", "index": 0 }]
+      ]
+    },
+    "FastAPI - /status": {
+      "main": [[{ "node": "Telegram - Responder Suporte", "type": "main", "index": 0 }]]
+    },
+    "FastAPI - /uptime": {
+      "main": [[{ "node": "Telegram - Responder Suporte", "type": "main", "index": 0 }]]
+    },
+    "FastAPI - /telemetria": {
+      "main": [[{ "node": "Telegram - Responder Suporte", "type": "main", "index": 0 }]]
+    },
+    "FastAPI - /testardlq": {
+      "main": [[{ "node": "Telegram - Responder Suporte", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

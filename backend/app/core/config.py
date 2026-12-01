@@ -34,9 +34,14 @@ class Settings(BaseSettings):
     OSRM_BASE_URL: str = "https://router.project-osrm.org"
     OPEN_ELEVATION_BASE_URL: str = "https://api.open-elevation.com/api/v1"
 
-    # n8n Orchestrator Webhook
+    # n8n Orchestrator Webhooks
     N8N_WEBHOOK_URL: str = "https://n8n-363358277608.us-west1.run.app/webhook/turismo-novo-ponto"
     N8N_WEBHOOK_TEST_URL: str = "https://n8n-363358277608.us-west1.run.app/webhook-test/turismo-novo-ponto"
+    N8N_DLQ_WEBHOOK_URL: str = "https://n8n-363358277608.us-west1.run.app/webhook/turismo-dlq"
+    N8N_DESPACHAR_WEBHOOK_URL: str = "https://n8n-363358277608.us-west1.run.app/webhook/turismo-despachar-roteiro"
+
+    # Suporte & ChatOps (Telegram)
+    SUPPORT_API_KEY: str = "guia-turista-support-key-2026"
 
     # CORS
     CORS_ORIGINS: list[str] = [
