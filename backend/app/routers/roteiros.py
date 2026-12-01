@@ -4,14 +4,17 @@ import asyncio
 import json
 import time
 import uuid
-from typing import Any
+from typing import Annotated, Any
 import httpx
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Query, Request, Response, status
 from fastapi.responses import StreamingResponse
+from sqlalchemy.orm import Session
 
 from app.core.catalogo import DESTINOS_CATALOGO
 from app.core.config import get_settings
+from app.core.database import get_db
 from app.core.dependencies import obter_http_client, obter_usuario_ativo
+from app.models import Roteiro
 from app.routers.telemetria import incrementar_metricas
 from app.schemas.roteiros import (
     CompartilharRequest,
@@ -75,6 +78,7 @@ async def planejar_roteiro(
     payload: RoteiroRequest,
     request: Request,
     background_tasks: BackgroundTasks,
+    db: Annotated[Session, Depends(get_db)],
     client: httpx.AsyncClient = Depends(obter_http_client),
     user_id_ativo: str = Depends(obter_usuario_ativo),
 ):
@@ -166,6 +170,20 @@ async def planejar_roteiro(
         )
 
         roteiro_id = f"rot_{uuid.uuid4().hex[:10]}"
+        roteiro_orm = Roteiro(
+            codigo=roteiro_id,
+            origem_cidade=payload.origem_cidade,
+            origem_uf=payload.origem_uf,
+            destino_cidade=payload.destino_cidade,
+            destino_uf=payload.destino_uf,
+            tipo_propulsao=payload.tipo_propulsao,
+            dias_estadia=payload.dias_estadia,
+            estilo_viagem=payload.estilo_viagem,
+            idioma=normalizar_idioma(idioma_req),
+            guia_texto=guia_texto,
+        )
+        db.add(roteiro_orm)
+        db.commit()
         resultado = {
             "id": roteiro_id,
             "origem": nome_o,
@@ -280,9 +298,9 @@ async def calcular_custos(payload: CustosRequest):
 
 @router.get("/exportar/gpx", summary="Download de arquivo GPX 1.1")
 async def exportar_gpx(
-    origem: str = "Origem",
-    destino: str = "Destino",
-    distancia_km: float = 300.0,
+    origem: Annotated[str, Query(min_length=1, description="Município de origem")] = "Origem",
+    destino: Annotated[str, Query(min_length=1, description="Município de destino")] = "Destino",
+    distancia_km: Annotated[float, Query(gt=0, description="Distância total em km")] = 300.0,
 ):
     coords = [(-42.8016, -5.0892), (-41.7766, -2.9038)]
     conteudo_gpx = gerar_xml_gpx(origem, destino, coords)
@@ -299,7 +317,10 @@ async def minhas_viagens(user_id_ativo: str = Depends(obter_usuario_ativo)):
 
 
 @router.delete("/{roteiro_id}", summary="Exclusão pontual de viagem")
-async def excluir_viagem(roteiro_id: str, user_id_ativo: str = Depends(obter_usuario_ativo)):
+async def excluir_viagem(
+    roteiro_id: Annotated[str, Path(min_length=1, description="Identificador do roteiro")],
+    user_id_ativo: str = Depends(obter_usuario_ativo),
+):
     sucesso = remover_viagem(user_id_ativo, roteiro_id)
     if not sucesso:
         raise HTTPException(status_code=404, detail="Roteiro não encontrado para exclusão.")
@@ -308,7 +329,7 @@ async def excluir_viagem(roteiro_id: str, user_id_ativo: str = Depends(obter_usu
 
 @router.patch("/{roteiro_id}/visitas", summary="Marcação de atrativos turísticos visitados")
 async def marcar_visita(
-    roteiro_id: str,
+    roteiro_id: Annotated[str, Path(min_length=1, description="Identificador do roteiro")],
     payload: VisitaPatchRequest,
     user_id_ativo: str = Depends(obter_usuario_ativo),
 ):
@@ -318,7 +339,7 @@ async def marcar_visita(
 
 @router.post("/compartilhar", summary="Compartilhamento em segundo plano")
 async def compartilhar_roteiro(
-    roteiro_id: str,
+    roteiro_id: Annotated[str, Query(min_length=1, description="Identificador do roteiro")],
     payload: CompartilharRequest,
     background_tasks: BackgroundTasks,
 ):

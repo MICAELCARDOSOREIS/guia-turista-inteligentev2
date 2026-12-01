@@ -9,7 +9,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.core.config import get_settings
+from app.core.database import engine
 from app.core.logging_config import setup_logging
+from app.models import Base
 from app.routers import auth, roteiros, suporte, telemetria, turismo
 
 settings = get_settings()
@@ -23,6 +25,7 @@ async def lifespan(app: FastAPI):
     client = httpx.AsyncClient(limits=limits, timeout=timeout)
     app.state.http_client = client
     settings.DATA_DIR.mkdir(parents=True, exist_ok=True)
+    Base.metadata.create_all(bind=engine)
     yield
     await client.aclose()
 

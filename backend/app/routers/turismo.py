@@ -3,10 +3,15 @@
 import logging
 import uuid
 from datetime import datetime, timezone
+from typing import Annotated
 import httpx
-from fastapi import APIRouter, Query, Request, status
+from fastapi import APIRouter, Depends, Query, Request, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.database import get_db
+from app.models import PontoTuristico
 from app.schemas.turismo import PontoTuristicoCreate, PontoTuristicoResponse
 
 logger = logging.getLogger("app.routers.turismo")
@@ -28,16 +33,33 @@ PONTOS_CADASTRADOS: list[dict] = []
 async def criar_ponto_turistico(
     ponto: PontoTuristicoCreate,
     request: Request,
-    test_mode: bool = Query(
-        default=False,
-        description="Se True, envia para a rota de teste (/webhook-test/) do n8n; se False, envia para a rota de produção (/webhook/).",
-    ),
+    db: Annotated[Session, Depends(get_db)],
+    test_mode: Annotated[
+        bool,
+        Query(
+            description="Se True, envia para a rota de teste (/webhook-test/) do n8n; se False, envia para a rota de produção (/webhook/).",
+        ),
+    ] = False,
 ):
     novo_id = str(uuid.uuid4())[:8]
     timestamp_iso = datetime.now(timezone.utc).isoformat()
 
+    ponto_orm = PontoTuristico(
+        nome=ponto.nome,
+        cidade=ponto.cidade,
+        uf=ponto.uf,
+        latitude=ponto.latitude,
+        longitude=ponto.longitude,
+        categoria=ponto.categoria,
+        descricao=ponto.descricao,
+    )
+    db.add(ponto_orm)
+    db.commit()
+    db.refresh(ponto_orm)
+
     ponto_dict = {
         "id": novo_id,
+        "db_id": ponto_orm.id,
         "nome": ponto.nome,
         "cidade": ponto.cidade,
         "uf": ponto.uf,
@@ -128,7 +150,24 @@ async def criar_ponto_turistico(
 @router.get(
     "/turismo/pontos",
     summary="Lista pontos turísticos cadastrados",
-    description="Retorna a lista de pontos turísticos cadastrados na sessão atual.",
+    description="Retorna a lista de pontos turísticos cadastrados no banco relacional.",
 )
-async def listar_pontos_turisticos():
+async def listar_pontos_turisticos(db: Annotated[Session, Depends(get_db)]):
+    pontos_db = db.scalars(select(PontoTuristico).order_by(PontoTuristico.id.desc())).all()
+    if pontos_db:
+        pontos = [
+            {
+                "id": str(p.id),
+                "nome": p.nome,
+                "cidade": p.cidade,
+                "uf": p.uf,
+                "latitude": p.latitude,
+                "longitude": p.longitude,
+                "categoria": p.categoria,
+                "descricao": p.descricao,
+                "criado_em": p.criado_em.isoformat() if p.criado_em else None,
+            }
+            for p in pontos_db
+        ]
+        return {"total": len(pontos), "pontos": pontos}
     return {"total": len(PONTOS_CADASTRADOS), "pontos": PONTOS_CADASTRADOS}

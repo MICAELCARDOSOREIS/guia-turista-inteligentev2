@@ -1,11 +1,15 @@
 """Roteador de autenticação Google e controle de sessão híbrida."""
 
 import uuid
-import time
+from typing import Annotated
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 from app.core.config import get_settings
+from app.core.database import get_db
 from app.core.dependencies import obter_http_client
+from app.models import Usuario
 from app.schemas.auth import TokenGoogleRequest, LoginResponse, UsuarioPerfil
 
 router = APIRouter(prefix="/auth", tags=["Autenticação"])
@@ -52,11 +56,22 @@ async def login_google(
         )
 
 @router.post("/visitante", response_model=LoginResponse, summary="Gera sessão temporária de visitante")
-async def login_visitante():
+async def login_visitante(db: Annotated[Session, Depends(get_db)]):
     """Emite um perfil volátil de visitante com TTL de 2 horas."""
     guest_uuid = uuid.uuid4().hex[:8]
     user_id = f"guest_{guest_uuid}"
     expira_em = settings.VISITANTE_TTL_HOURS * 3600
+
+    usuario_db = Usuario(
+        user_id=user_id,
+        nome="Viajante Visitante",
+        email=None,
+        foto_url=None,
+        is_visitante=True,
+    )
+    db.add(usuario_db)
+    db.commit()
+    db.refresh(usuario_db)
 
     perfil = UsuarioPerfil(
         user_id=user_id,
