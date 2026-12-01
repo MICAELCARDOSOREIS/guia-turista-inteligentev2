@@ -15,6 +15,45 @@ Diretrizes inegociáveis de concisão:
 4. Orientações e Clima: Exatamente 1 frase conectando a temperatura informada ao vestuário e hidratação.
 Sem enrolação, sem clichês e sem introduções prolixas."""
 
+IDIOMAS_NOMES = {
+    "pt-BR": "Português (Brasil)",
+    "en": "English",
+    "es": "Español",
+    "fr": "Français",
+    "de": "Deutsch",
+    "it": "Italiano",
+}
+
+
+def normalizar_idioma(idioma: str | None) -> str:
+    """Normaliza cabeçalhos Accept-Language (ex: 'en-US,en;q=0.9') para código canônico."""
+    if not idioma or not idioma.strip():
+        return "pt-BR"
+    primeiro = idioma.split(",")[0].split(";")[0].strip().lower()
+    if primeiro.startswith("pt") or primeiro == "*":
+        return "pt-BR"
+    if primeiro.startswith("en"):
+        return "en"
+    if primeiro.startswith("es"):
+        return "es"
+    if primeiro.startswith("fr"):
+        return "fr"
+    if primeiro.startswith("de"):
+        return "de"
+    if primeiro.startswith("it"):
+        return "it"
+    return primeiro
+
+
+def _instrucao_idioma(codigo: str) -> str:
+    nome = IDIOMAS_NOMES.get(codigo, codigo)
+    return (
+        f"Idioma obrigatório da resposta: {nome} ({codigo}). "
+        "Responda inteiramente nesse idioma, MAS preserve exatamente os nomes próprios de "
+        "patrimônios locais, atrativos históricos/naturais e pratos típicos regionais."
+    )
+
+
 def _montar_guia_deterministico(
     destino: str,
     dias_estadia: int,
@@ -22,25 +61,59 @@ def _montar_guia_deterministico(
     clima_info: dict[str, Any],
     atrativos: list[str],
     gastronomia: list[str],
+    idioma: str = "pt-BR",
 ) -> list[str]:
     """Fallback determinístico calibrado caso a chave do Gemini não esteja ativa."""
     temp = clima_info.get("temperatura", 29.0)
     cond = clima_info.get("condicao", "Ensolarado")
-    
-    atr1 = atrativos[0] if atrativos else f"o centro histórico de {destino}"
-    atr2 = atrativos[1] if len(atrativos) > 1 else f"os mirantes e orla de {destino}"
+    codigo = normalizar_idioma(idioma)
+
+    atr1 = atrativos[0] if atrativos else f"centro histórico de {destino}"
+    atr2 = atrativos[1] if len(atrativos) > 1 else f"mirantes de {destino}"
     pratos = ", ".join(gastronomia[:3]) if gastronomia else "pratos regionais e doces típicos"
 
-    paragrafos = [
+    if codigo == "en":
+        return [
+            f"🏛️ **Identity & Atmosphere:** {destino} blends rich local heritage, striking nature, and warm hospitality for a {estilo_viagem.lower()} traveler.\n\n",
+            f"🗓️ **Suggested Itinerary ({dias_estadia} day{'s' if dias_estadia > 1 else ''}):**\n",
+            f"• **Morning:** Start by exploring {atr1} during the cooler early hours.\n",
+            f"• **Afternoon:** Visit {atr2} with a scenic break along the route.\n",
+            f"• **Evening:** Enjoy regional cuisine and illuminated cultural spots in {destino}.\n\n",
+            f"🍲 **Local Gastronomy:** Taste {pratos} at traditional local restaurants.\n\n",
+            f"☀️ **Weather & Tips ({temp}°C, {cond}):** Wear light clothes with sun protection and stay hydrated on the road.\n",
+        ]
+
+    if codigo == "es":
+        return [
+            f"🏛️ **Identidad y Atmósfera:** {destino} combina patrimonio cultural, naturaleza singular y hospitalidad para el viajero {estilo_viagem.lower()}.\n\n",
+            f"🗓️ **Itinerario Sugerido ({dias_estadia} día{'s' if dias_estadia > 1 else ''}):**\n",
+            f"• **Mañana:** Comienza explorando {atr1} aprovechando las horas más frescas.\n",
+            f"• **Tarde:** Visita {atr2} con una pausa panorámica en el recorrido.\n",
+            f"• **Noche:** Disfruta de la gastronomía local y los paseos culturales de {destino}.\n\n",
+            f"🍲 **Gastronomía Local:** Prueba {pratos} en los restaurantes tradicionales de la región.\n\n",
+            f"☀️ **Clima y Consejos ({temp}°C, {cond}):** Usa ropa ligera con protección solar e hidrátate durante el viaje.\n",
+        ]
+
+    if codigo == "fr":
+        return [
+            f"🏛️ **Identité & Atmosphère:** {destino} allie patrimoine local, nature préservée et accueil chaleureux pour un voyage {estilo_viagem.lower()}.\n\n",
+            f"🗓️ **Itinéraire Suggéré ({dias_estadia} jour{'s' if dias_estadia > 1 else ''}):**\n",
+            f"• **Matin:** Découvrez {atr1} aux heures les plus fraîches.\n",
+            f"• **Après-midi:** Visitez {atr2} avec une pause panoramique.\n",
+            f"• **Soir:** Savourez la cuisine locale dans les quartiers culturels de {destino}.\n\n",
+            f"🍲 **Gastronomie Locale:** Dégustez {pratos} dans les restaurants traditionnels.\n\n",
+            f"☀️ **Météo & Conseils ({temp}°C, {cond}):** Portez des vêtements légers, protégez-vous du soleil et hydratez-vous régulièrement.\n",
+        ]
+
+    return [
         f"🏛️ **Identidade & Atmosfera:** {destino} combina tradição cultural marcante, natureza exuberante e acolhimento singular para o viajante {estilo_viagem.lower()}.\n\n",
         f"🗓️ **Roteiro Sugerido ({dias_estadia} dia{'s' if dias_estadia > 1 else ''}):**\n",
         f"• **Manhã:** Inicie explorando com calma {atr1} aproveitando a temperatura mais fresca da alvorada.\n",
         f"• **Tarde:** Visite {atr2} com parada estratégica para sombra e fotos panorâmicas do percurso.\n",
         f"• **Noite:** Desfrute da culinária boêmia e passeios iluminados nos pólos culturais da cidade.\n\n",
         f"🍲 **Tradições Gastronômicas:** Saboreie {pratos} nos restaurantes tradicionais da região.\n\n",
-        f"☀️ **Orientações & Clima ({temp}°C, {cond}):** Vista roupas leves com proteção solar e hidrate-se com frequência durante os deslocamentos rodoviários.\n"
+        f"☀️ **Orientações & Clima ({temp}°C, {cond}):** Vista roupas leves com proteção solar e hidrate-se com frequência durante os deslocamentos rodoviários.\n",
     ]
-    return paragrafos
 
 
 async def gerar_guia_ia_stream_async(
@@ -50,24 +123,27 @@ async def gerar_guia_ia_stream_async(
     clima_info: dict[str, Any] | None = None,
     atrativos: list[str] | None = None,
     gastronomia: list[str] | None = None,
+    idioma: str | None = None,
 ) -> AsyncGenerator[str, None]:
     """Gera o guia em blocos progressivos assíncronos para consumo via Server-Sent Events (SSE)."""
     clima = clima_info or {"temperatura": 28.0, "condicao": "Céu claro"}
     atr = atrativos or []
     gas = gastronomia or []
+    codigo_idioma = normalizar_idioma(idioma)
 
     # Se houver chave Gemini, tentamos a API com streaming
     if settings.GEMINI_API_KEY:
         try:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.GEMINI_MODEL}:streamGenerateContent?key={settings.GEMINI_API_KEY}"
             prompt_usuario = (
+                f"{_instrucao_idioma(codigo_idioma)}\n"
                 f"Destino: {destino}\nDias: {dias_estadia}\nPerfil: {estilo_viagem}\n"
                 f"Clima Atual: {clima.get('temperatura')}°C, {clima.get('condicao')}\n"
                 f"Atrativos Sugeridos: {', '.join(atr)}\nGastronomia: {', '.join(gas)}"
             )
             payload = {
                 "contents": [{"parts": [{"text": f"{SYSTEM_PROMPT}\n\n{prompt_usuario}"}]}],
-                "generationConfig": {"temperature": 0.4, "maxOutputTokens": 450}
+                "generationConfig": {"temperature": 0.4, "maxOutputTokens": 450},
             }
             async with httpx.AsyncClient(timeout=10.0) as client:
                 async with client.stream("POST", url, json=payload) as response:
@@ -81,10 +157,9 @@ async def gerar_guia_ia_stream_async(
 
     # Fallback ultra-rápido transmitindo em chunks progressivos via SSE
     paragrafos = _montar_guia_deterministico(
-        destino, dias_estadia, estilo_viagem, clima, atr, gas
+        destino, dias_estadia, estilo_viagem, clima, atr, gas, idioma=codigo_idioma
     )
     for bloco in paragrafos:
-        # Simulamos fluxo em tempo real de digitação progressiva
         yield bloco
         await asyncio.sleep(0.02)
 
@@ -96,11 +171,19 @@ async def gerar_guia_ia_async(
     clima_info: dict[str, Any] | None = None,
     atrativos: list[str] | None = None,
     gastronomia: list[str] | None = None,
+    idioma: str | None = None,
 ) -> tuple[str, dict[str, Any]]:
     """Geração direta não-streaming para compor a resposta consolidada de /planejar."""
+    codigo_idioma = normalizar_idioma(idioma)
     chunks = []
     async for chunk in gerar_guia_ia_stream_async(
-        destino, dias_estadia, estilo_viagem, clima_info, atrativos, gastronomia
+        destino,
+        dias_estadia,
+        estilo_viagem,
+        clima_info,
+        atrativos,
+        gastronomia,
+        idioma=codigo_idioma,
     ):
         chunks.append(chunk)
 
@@ -109,5 +192,113 @@ async def gerar_guia_ia_async(
         "modelo": settings.GEMINI_MODEL if settings.GEMINI_API_KEY else "FastAPI Engine Offline",
         "tokens_estimados": len(texto.split()),
         "status": "online" if settings.GEMINI_API_KEY else "modo_resiliente_ativo",
+        "idioma": codigo_idioma,
     }
     return texto, diag
+
+
+def _montar_resposta_chat_deterministica(
+    destino: str,
+    mensagem: str,
+    ritmo_viagem: str,
+    acompanhantes: str,
+    gastronomia: list[str],
+    codigo_idioma: str,
+) -> str:
+    """Resposta determinística multilíngue para o chat do Guia IA."""
+    pratos = ", ".join(gastronomia[:3]) if gastronomia else "culinária regional"
+
+    if codigo_idioma == "en":
+        return (
+            f"For {destino} with a **{ritmo_viagem}** pace and traveling **{acompanhantes}**, "
+            f"here is a tailored suggestion for \"{mensagem}\": prioritize nearby local landmarks with comfortable breaks "
+            f"and include {pratos} in your dining stops."
+        )
+    if codigo_idioma == "es":
+        return (
+            f"Para {destino} con un ritmo **{ritmo_viagem}** y viajando **{acompanhantes}**, "
+            f"ante tu consulta \"{mensagem}\": te recomiendo priorizar los patrimonios locales con pausas cómodas "
+            f"e incluir {pratos} en tus paradas gastronómicas."
+        )
+    if codigo_idioma == "fr":
+        return (
+            f"Pour {destino} avec un rythme **{ritmo_viagem}** et en voyageant **{acompanhantes}**, "
+            f"concernant \"{mensagem}\" : privilégiez les sites patrimoniaux locaux avec des pauses confortables "
+            f"et savourez {pratos} lors de vos haltes."
+        )
+    return (
+        f"Para {destino} no ritmo **{ritmo_viagem}** e com perfil **{acompanhantes}**, "
+        f"sobre \"{mensagem}\": recomendo priorizar os patrimônios locais com pausas estratégicas "
+        f"e incluir {pratos} nas paradas gastronômicas do percurso."
+    )
+
+
+async def conversar_guia_ia_async(
+    destino: str,
+    mensagem: str,
+    historico: list[dict[str, str]] | None = None,
+    ritmo_viagem: str = "Equilibrado",
+    acompanhantes: str = "Solo",
+    gastronomia: list[str] | None = None,
+    idioma: str | None = None,
+) -> tuple[str, str, dict[str, Any]]:
+    """Diálogo contextualizado com o Guia IA considerando ritmo, acompanhantes, gastronomia e idioma."""
+    codigo_idioma = normalizar_idioma(idioma)
+    hist = historico or []
+    gas = gastronomia or []
+
+    if settings.GEMINI_API_KEY:
+        try:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.GEMINI_MODEL}:generateContent?key={settings.GEMINI_API_KEY}"
+            resumo_hist = "\n".join(
+                f"{item.get('role', 'user')}: {item.get('content', '')}"
+                for item in hist[-6:]
+            )
+            prompt_chat = (
+                f"{SYSTEM_PROMPT}\n{_instrucao_idioma(codigo_idioma)}\n"
+                f"Contexto da viagem — Destino: {destino} | Ritmo: {ritmo_viagem} | "
+                f"Acompanhantes: {acompanhantes} | Preferências gastronômicas: {', '.join(gas) or 'Locais'}\n"
+                f"Histórico recente:\n{resumo_hist}\n\n"
+                f"Pergunta do viajante: {mensagem}"
+            )
+            payload = {
+                "contents": [{"parts": [{"text": prompt_chat}]}],
+                "generationConfig": {"temperature": 0.5, "maxOutputTokens": 400},
+            }
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                response = await client.post(url, json=payload)
+                if response.status_code == 200:
+                    data = response.json()
+                    texto_ia = (
+                        data.get("candidates", [{}])[0]
+                        .get("content", {})
+                        .get("parts", [{}])[0]
+                        .get("text", "")
+                        .strip()
+                    )
+                    if texto_ia:
+                        diag = {
+                            "modelo": settings.GEMINI_MODEL,
+                            "tokens_estimados": len(texto_ia.split()),
+                            "status": "online",
+                            "idioma": codigo_idioma,
+                        }
+                        return texto_ia, codigo_idioma, diag
+        except Exception:
+            pass
+
+    resposta = _montar_resposta_chat_deterministica(
+        destino=destino,
+        mensagem=mensagem,
+        ritmo_viagem=ritmo_viagem,
+        acompanhantes=acompanhantes,
+        gastronomia=gas,
+        codigo_idioma=codigo_idioma,
+    )
+    diag = {
+        "modelo": "FastAPI Engine Offline",
+        "tokens_estimados": len(resposta.split()),
+        "status": "modo_resiliente_ativo",
+        "idioma": codigo_idioma,
+    }
+    return resposta, codigo_idioma, diag

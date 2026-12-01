@@ -10,11 +10,14 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request,
 from fastapi.responses import StreamingResponse
 
 from app.core.catalogo import DESTINOS_CATALOGO
+from app.core.config import get_settings
 from app.core.dependencies import obter_http_client, obter_usuario_ativo
 from app.routers.telemetria import incrementar_metricas
 from app.schemas.roteiros import (
     CompartilharRequest,
     CustosRequest,
+    DespachoRoteiroRequest,
+    GuiaChatRequest,
     GuiaStreamRequest,
     MapaRotaRequest,
     RoteiroRequest,
@@ -23,9 +26,17 @@ from app.schemas.roteiros import (
 from app.services.altimetria_service import obter_perfil_altimetrico_async
 from app.services.clima_service import buscar_coordenadas_async, obter_clima_async
 from app.services.custos_service import calcular_custos_viagem
-from app.services.gemini_service import gerar_guia_ia_async, gerar_guia_ia_stream_async
+from app.services.gemini_service import (
+    conversar_guia_ia_async,
+    gerar_guia_ia_async,
+    gerar_guia_ia_stream_async,
+    normalizar_idioma,
+)
 from app.services.gpx_service import gerar_xml_gpx
-from app.services.postos_service import calcular_paradas_autonomia
+from app.services.postos_service import (
+    calcular_paradas_autonomia,
+    consultar_postos_anp_rota,
+)
 from app.services.rota_service import calcular_rota_osrm_async
 from app.services.storage_service import (
     atualizar_visita_atrativo,
@@ -34,6 +45,7 @@ from app.services.storage_service import (
     salvar_nova_viagem,
 )
 
+settings = get_settings()
 router = APIRouter(prefix="/roteiros", tags=["Roteiros Turísticos"])
 
 REQUISICOES_ATIVAS: set[str] = set()
@@ -44,6 +56,18 @@ async def despachar_compartilhamento_background(roteiro_id: str, canal: str, des
     await asyncio.sleep(0.1)
     # Log estruturado ou integração externa
     print(f"[BACKGROUND] Notificação do roteiro {roteiro_id} despachada via {canal} para {destinatario}.")
+
+
+async def despachar_roteiro_n8n_background(payload_dict: dict[str, Any]):
+    """Envia o roteiro para o webhook de despacho multicanal do n8n em segundo plano."""
+    url = settings.N8N_DESPACHAR_WEBHOOK_URL
+    if not url:
+        return
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            await client.post(url, json=payload_dict)
+    except Exception as exc:
+        print(f"[BACKGROUND] Falha ao despachar roteiro para n8n ({url}): {exc}")
 
 
 @router.post("/planejar", summary="Orquestração assíncrona concorrente de roteiros")
@@ -101,6 +125,11 @@ async def planejar_roteiro(
             autonomia_nominal_km=autonomia_km,
             coordinates=coords,
         )
+        postos_anp = consultar_postos_anp_rota(
+            coordinates=coords,
+            tipo_propulsao=payload.tipo_propulsao,
+            distancia_total_km=distancia_km,
+        )
 
         # Custos
         custos = calcular_custos_viagem(
@@ -123,6 +152,8 @@ async def planejar_roteiro(
                 gastronomia = d["gastronomia"]
                 break
 
+        idioma_req = payload.idioma or request.headers.get("Accept-Language") or "pt-BR"
+
         # Síntese inicial de guia
         guia_texto, diag_ia = await gerar_guia_ia_async(
             destino=nome_d,
@@ -131,6 +162,7 @@ async def planejar_roteiro(
             clima_info=dados_clima,
             atrativos=atrativos,
             gastronomia=gastronomia,
+            idioma=idioma_req,
         )
 
         roteiro_id = f"rot_{uuid.uuid4().hex[:10]}"
@@ -145,10 +177,12 @@ async def planejar_roteiro(
             "altimetria": altimetria,
             "custos": custos,
             "paradas_recarga": paradas,
+            "postos_anp": postos_anp,
             "atrativos_sugeridos": atrativos,
             "gastronomia_sugerida": gastronomia,
             "atrativos_visitados": [],
             "guia": guia_texto,
+            "idioma": normalizar_idioma(idioma_req),
             "diagnostico_ia": diag_ia,
             "criado_em": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         }
@@ -181,15 +215,23 @@ async def obter_mapa_rota(
         autonomia_nominal_km=payload.autonomia_nominal_km,
         coordinates=dados_percurso["coordinates"],
     )
+    postos_anp = consultar_postos_anp_rota(
+        coordinates=dados_percurso["coordinates"],
+        tipo_propulsao=payload.tipo_propulsao,
+        distancia_total_km=dados_percurso["distancia_km"],
+    )
     return {
         "rota": dados_percurso,
         "paradas_recarga": paradas,
+        "postos_anp": postos_anp,
     }
 
 
 @router.post("/stream-guia", summary="Geração de Guia por IA em Streaming (SSE)")
 async def stream_guia_ia(payload: GuiaStreamRequest, request: Request):
     """Endpoint de Server-Sent Events (SSE) para transmissão em tempo real do guia."""
+    idioma_req = payload.idioma or request.headers.get("Accept-Language") or "pt-BR"
+
     async def evento_generator():
         try:
             async for chunk in gerar_guia_ia_stream_async(
@@ -199,6 +241,7 @@ async def stream_guia_ia(payload: GuiaStreamRequest, request: Request):
                 clima_info=payload.clima_info,
                 atrativos=payload.atrativos,
                 gastronomia=payload.gastronomia,
+                idioma=idioma_req,
             ):
                 if await request.is_disconnected():
                     break
@@ -286,3 +329,42 @@ async def compartilhar_roteiro(
         destinatario=payload.destinatario or "contato@guiadoturista.com.br",
     )
     return {"status": "ok", "mensagem": f"Compartilhamento via {payload.canal} despachado em segundo plano."}
+
+
+@router.post("/chat", summary="Diálogo interativo multilíngue com o Guia IA")
+async def chat_guia_ia(payload: GuiaChatRequest, request: Request):
+    """Endpoint de chat contextualizado considerando ritmo, acompanhantes, gastronomia e idioma."""
+    idioma_req = payload.idioma or request.headers.get("Accept-Language") or "pt-BR"
+    resposta, idioma_resolvido, diag_ia = await conversar_guia_ia_async(
+        destino=payload.destino,
+        mensagem=payload.mensagem,
+        historico=payload.historico,
+        ritmo_viagem=payload.ritmo_viagem,
+        acompanhantes=payload.acompanhantes,
+        gastronomia=payload.gastronomia,
+        idioma=idioma_req,
+    )
+    return {
+        "resposta": resposta,
+        "idioma": idioma_resolvido,
+        "diagnostico_ia": diag_ia,
+    }
+
+
+@router.post(
+    "/despachar",
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Despacho multicanal de roteiro via n8n (Email / WhatsApp)",
+)
+async def despachar_roteiro(
+    payload: DespachoRoteiroRequest,
+    background_tasks: BackgroundTasks,
+):
+    """Agenda o envio do roteiro para o webhook do n8n em segundo plano."""
+    dados_webhook = payload.model_dump()
+    background_tasks.add_task(despachar_roteiro_n8n_background, dados_webhook)
+    return {
+        "status": "agendado",
+        "canal": payload.canal,
+        "webhook_despachado": True,
+    }

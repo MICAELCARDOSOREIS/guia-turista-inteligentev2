@@ -34,6 +34,7 @@ class RoteiroRequest(BaseModel):
         default="Cultural", description="Perfil do viajante"
     )
     preferencia_rota: Literal["tempo", "economia"] = Field(default="tempo", description="Critério de rota")
+    idioma: str | None = Field(default=None, max_length=30, description="Idioma preferido (ex: pt-BR, en, es)")
 
     @field_validator("origem_uf", "destino_uf", mode="before")
     @classmethod
@@ -66,6 +67,7 @@ class GuiaStreamRequest(BaseModel):
     clima_info: dict[str, Any] = Field(default_factory=dict)
     atrativos: list[str] = Field(default_factory=list)
     gastronomia: list[str] = Field(default_factory=list)
+    idioma: str | None = Field(default=None, max_length=30)
 
 
 class CustosRequest(BaseModel):
@@ -110,3 +112,38 @@ class VisitaPatchRequest(BaseModel):
 class CompartilharRequest(BaseModel):
     canal: Literal["whatsapp", "email", "maps"] = "whatsapp"
     destinatario: str | None = None
+
+
+class GuiaChatRequest(BaseModel):
+    """Payload para diálogo interativo multilíngue com o Guia IA."""
+    destino: str = Field(..., min_length=2, max_length=120)
+    mensagem: str = Field(..., min_length=1, max_length=2000)
+    historico: list[dict[str, str]] = Field(default_factory=list)
+    ritmo_viagem: str = Field(default="Equilibrado", max_length=60)
+    acompanhantes: str = Field(default="Solo", max_length=80)
+    gastronomia: list[str] = Field(default_factory=list)
+    idioma: str | None = Field(default=None, max_length=30)
+
+    @field_validator("destino", "mensagem", mode="before")
+    @classmethod
+    def validar_campos_texto_chat(cls, v: Any) -> str:
+        if not isinstance(v, str):
+            raise ValueError("Campo deve ser uma string.")
+        return _sanitizar_texto(v)
+
+
+class DespachoRoteiroRequest(BaseModel):
+    """Payload para despacho multicanal de roteiro (email ou whatsapp)."""
+    roteiro_id: str = Field(..., min_length=1, max_length=100)
+    canal: Literal["email", "whatsapp"]
+    destinatario: str = Field(..., min_length=3, max_length=200)
+    destino: str = Field(..., min_length=2, max_length=120)
+    guia_texto: str = Field(..., min_length=1)
+    idioma: str = Field(default="pt-BR", max_length=30)
+
+    @field_validator("roteiro_id", "destinatario", "destino", "guia_texto", mode="before")
+    @classmethod
+    def validar_campos_texto_despacho(cls, v: Any) -> str:
+        if not isinstance(v, str):
+            raise ValueError("Campo deve ser uma string.")
+        return _sanitizar_texto(v)
