@@ -69,7 +69,8 @@ export default function App() {
           endpoint: window.location.pathname,
           erro: event?.message || 'Erro de runtime no frontend',
           stack_trace: event?.error?.stack || '',
-          payload_resumo: `idioma=${idioma}`,
+          payload_resumo: { idioma },
+          idioma,
         },
         userId
       );
@@ -84,7 +85,8 @@ export default function App() {
           endpoint: window.location.pathname,
           erro: reason?.message || String(reason || 'Promise rejeitada'),
           stack_trace: reason?.stack || '',
-          payload_resumo: `idioma=${idioma}`,
+          payload_resumo: { idioma },
+          idioma,
         },
         userId
       );

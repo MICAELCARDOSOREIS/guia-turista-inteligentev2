@@ -29,7 +29,8 @@ export function useViagem(userId, addToast, idioma = 'pt-BR') {
           endpoint: '/roteiros/minhas-viagens',
           erro: err?.message || 'Falha ao carregar viagens',
           stack_trace: err?.stack || '',
-          payload_resumo: `userId=${userId}`,
+          payload_resumo: { userId },
+          idioma,
         },
         userId
       );
@@ -75,7 +76,8 @@ export function useViagem(userId, addToast, idioma = 'pt-BR') {
               endpoint: '/roteiros/stream-guia',
               erro: err?.message || 'Falha no streaming SSE',
               stack_trace: err?.stack || '',
-              payload_resumo: `destino=${data.destino}`,
+              payload_resumo: { destino: data.destino },
+              idioma,
             },
             userId
           );
@@ -95,7 +97,11 @@ export function useViagem(userId, addToast, idioma = 'pt-BR') {
             endpoint: '/roteiros/planejar',
             erro: err?.message || 'Falha ao planejar viagem',
             stack_trace: err?.stack || '',
-            payload_resumo: `origem=${parametros?.origem_cidade} destino=${parametros?.destino_cidade}`,
+            payload_resumo: {
+              origem: parametros?.origem_cidade,
+              destino: parametros?.destino_cidade,
+            },
+            idioma,
           },
           userId
         );
@@ -124,7 +130,8 @@ export function useViagem(userId, addToast, idioma = 'pt-BR') {
           endpoint: `/roteiros/${roteiroId}`,
           erro: err?.message || 'Falha ao excluir viagem',
           stack_trace: err?.stack || '',
-          payload_resumo: `roteiroId=${roteiroId}`,
+          payload_resumo: { roteiroId },
+          idioma,
         },
         userId
       );
@@ -149,7 +156,8 @@ export function useViagem(userId, addToast, idioma = 'pt-BR') {
           endpoint: `/roteiros/${roteiroAtual.id}/visitas`,
           erro: err?.message || 'Falha ao marcar visita',
           stack_trace: err?.stack || '',
-          payload_resumo: `atrativo=${atrativo}`,
+          payload_resumo: { atrativo },
+          idioma,
         },
         userId
       );
@@ -188,7 +196,8 @@ export function useViagem(userId, addToast, idioma = 'pt-BR') {
           endpoint: '/roteiros/despachar',
           erro: err?.message || 'Falha no despacho multicanal',
           stack_trace: err?.stack || '',
-          payload_resumo: `canal=${canal} destino=${destino}`,
+          payload_resumo: { canal, destino },
+          idioma: idiomaEnvio,
         },
         userId
       );

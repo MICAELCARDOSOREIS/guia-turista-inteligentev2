@@ -42,7 +42,7 @@ export default function ChatRoteiro({ roteiro, idioma = 'pt-BR', userId = 'guest
           historico,
           ritmo_viagem: ritmoViagem,
           acompanhantes,
-          gastronomia,
+          gastronomia: [gastronomia],
           idioma,
         },
         userId,
@@ -58,7 +58,8 @@ export default function ChatRoteiro({ roteiro, idioma = 'pt-BR', userId = 'guest
           endpoint: '/roteiros/chat',
           erro: err?.message || 'Erro no chat IA',
           stack_trace: err?.stack || '',
-          payload_resumo: `destino=${roteiro.destino} idioma=${idioma}`,
+          payload_resumo: { destino: roteiro.destino, idioma },
+          idioma,
         },
         userId
       );

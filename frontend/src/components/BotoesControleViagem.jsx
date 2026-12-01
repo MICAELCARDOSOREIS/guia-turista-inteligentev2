@@ -35,11 +35,11 @@ export default function BotoesControleViagem({
     if (!canalAtivo || !destinatario.trim() || emEnvio) return;
 
     const payload = {
-      roteiro_id: roteiro.id || `${roteiro.origem}-${roteiro.destino}`,
+      roteiro_id: String(roteiro.id || `${roteiro.origem}-${roteiro.destino}`),
       canal: canalAtivo,
       destinatario: destinatario.trim(),
       destino: roteiro.destino,
-      guia_texto: textoGuiaStream || roteiro.guia || '',
+      guia_texto: (textoGuiaStream || roteiro.guia || '').trim() || `Roteiro de viagem: ${roteiro.origem} para ${roteiro.destino}`,
       idioma,
     };
 
@@ -65,7 +65,8 @@ export default function BotoesControleViagem({
             endpoint: '/roteiros/despachar',
             erro: err?.message || 'Erro ao despachar roteiro',
             stack_trace: err?.stack || '',
-            payload_resumo: `canal=${canalAtivo} destino=${roteiro.destino}`,
+            payload_resumo: { canal: canalAtivo, destino: roteiro.destino },
+            idioma,
           },
           userId
         );

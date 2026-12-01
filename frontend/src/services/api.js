@@ -57,10 +57,11 @@ async function request(endpoint, options = {}, userId = 'guest_anonimo', idioma 
 }
 
 export async function planejarViagemApi(payload, userId, idioma = idiomaAtual) {
+  const idiomaReq = idioma || payload?.idioma || idiomaAtual;
   return request('/roteiros/planejar', {
     method: 'POST',
-    body: JSON.stringify(payload),
-  }, userId, idioma);
+    body: JSON.stringify({ ...payload, idioma: idiomaReq }),
+  }, userId, idiomaReq);
 }
 
 export async function obterMapaRotaApi(payload, userId, idioma = idiomaAtual) {
@@ -94,9 +95,14 @@ export async function marcarVisitaApi(roteiroId, atrativo, visitado, userId, idi
 
 export async function enviarMensagemChatApi(payload, userId = 'guest_anonimo', idioma = idiomaAtual) {
   const idiomaReq = idioma || payload?.idioma || idiomaAtual;
+  const gastronomiaArr = Array.isArray(payload?.gastronomia)
+    ? payload.gastronomia
+    : payload?.gastronomia
+      ? [payload.gastronomia]
+      : [];
   return request('/roteiros/chat', {
     method: 'POST',
-    body: JSON.stringify({ ...payload, idioma: idiomaReq }),
+    body: JSON.stringify({ ...payload, gastronomia: gastronomiaArr, idioma: idiomaReq }),
   }, userId, idiomaReq);
 }
 
@@ -111,6 +117,12 @@ export async function despacharRoteiroApi(payload, userId = 'guest_anonimo', idi
 export async function reportarErroDlqApi(payload, userId = 'guest_anonimo') {
   try {
     const url = `${API_BASE_URL}/suporte/dlq`;
+    const resumo =
+      payload?.payload_resumo && typeof payload.payload_resumo === 'object' && !Array.isArray(payload.payload_resumo)
+        ? payload.payload_resumo
+        : payload?.payload_resumo
+          ? { resumo: String(payload.payload_resumo) }
+          : {};
     const res = await fetch(url, {
       method: 'POST',
       headers: {
@@ -119,11 +131,12 @@ export async function reportarErroDlqApi(payload, userId = 'guest_anonimo') {
         'Accept-Language': idiomaAtual,
       },
       body: JSON.stringify({
-        origem: payload?.origem || 'frontend',
-        endpoint: payload?.endpoint || 'desconhecido',
+        origem: payload?.origem || 'frontend_spa',
+        endpoint: payload?.endpoint || '/',
         erro: String(payload?.erro || 'Erro desconhecido'),
         stack_trace: payload?.stack_trace || '',
-        payload_resumo: payload?.payload_resumo || '',
+        payload_resumo: resumo,
+        idioma: payload?.idioma || idiomaAtual,
       }),
     });
     if (!res.ok) return null;
@@ -138,14 +151,15 @@ export async function reportarErroDlqApi(payload, userId = 'guest_anonimo') {
  */
 export async function consumirStreamGuiaSSE(payload, onChunk, onDone, onError, idioma = idiomaAtual) {
   const url = `${API_BASE_URL}/roteiros/stream-guia`;
+  const idiomaReq = idioma || payload?.idioma || idiomaAtual;
   try {
     const response = await fetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Accept-Language': idioma || idiomaAtual,
+        'Accept-Language': idiomaReq,
       },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ ...payload, idioma: idiomaReq }),
     });
 
     if (!response.ok) {
