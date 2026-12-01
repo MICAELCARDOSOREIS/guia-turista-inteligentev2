@@ -1,10 +1,13 @@
 import React from 'react';
+import ChatRoteiro from './ChatRoteiro';
 
 export default function RoteiroResult({
   roteiro,
   textoGuiaStream,
   streamingGuia,
   onAlternarVisita,
+  idioma = 'pt-BR',
+  userId = 'guest_anonimo',
 }) {
   if (!roteiro) return null;
 
@@ -129,6 +132,9 @@ export default function RoteiroResult({
           )}
         </div>
       )}
+
+      {/* Diálogo Interativo com IA para Refinamento do Roteiro */}
+      <ChatRoteiro roteiro={roteiro} idioma={idioma} userId={userId} />
     </div>
   );
 }

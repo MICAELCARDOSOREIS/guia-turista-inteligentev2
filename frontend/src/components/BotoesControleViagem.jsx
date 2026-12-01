@@ -1,8 +1,22 @@
-import React from 'react';
-import { API_BASE_URL } from '../config';
+import React, { useState } from 'react';
+import { despacharRoteiroApi, reportarErroDlqApi } from '../services/api';
 
-export default function BotoesControleViagem({ roteiro }) {
+export default function BotoesControleViagem({
+  roteiro,
+  userId = 'guest_anonimo',
+  idioma = 'pt-BR',
+  textoGuiaStream = '',
+  onDespachar,
+  despachando = false,
+}) {
+  const [canalAtivo, setCanalAtivo] = useState(null);
+  const [destinatario, setDestinatario] = useState('');
+  const [enviandoLocal, setEnviandoLocal] = useState(false);
+  const [statusEnvio, setStatusEnvio] = useState(null);
+
   if (!roteiro) return null;
+
+  const emEnvio = despachando || enviandoLocal;
 
   const handleAbrirGoogleMaps = () => {
     const origemEnc = encodeURIComponent(roteiro.origem);
@@ -11,66 +25,156 @@ export default function BotoesControleViagem({ roteiro }) {
     window.open(url, '_blank', 'noopener,noreferrer');
   };
 
-  const handleCompartilharWhatsApp = () => {
-    const texto = `🗺️ *Roteiro de Viagem — Guia do Turista Brasil*\n🚗 De: ${roteiro.origem}\n📍 Para: ${roteiro.destino}\n🛣️ Distância: ${roteiro.rota?.distancia_km} km (${roteiro.rota?.duracao_formatada})\n💰 Custo Estimado: R$ ${roteiro.custos?.custo_total?.toFixed(2)}\n☀️ Clima: ${roteiro.clima?.temperatura}°C (${roteiro.clima?.condicao})\n\nGerado via Guia do Turista Inteligente v2!`;
-    const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(texto)}`;
-    window.open(url, '_blank', 'noopener,noreferrer');
+  const handleSelecionarCanal = (canal) => {
+    setStatusEnvio(null);
+    setCanalAtivo((prev) => (prev === canal ? null : canal));
   };
 
-  const handleDownloadGPX = () => {
-    const url = `${API_BASE_URL}/roteiros/exportar/gpx?origem=${encodeURIComponent(roteiro.origem)}&destino=${encodeURIComponent(roteiro.destino)}`;
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `itinerario-${roteiro.origem}-para-${roteiro.destino}.gpx`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+  const handleEnviarMulticanal = async (e) => {
+    e.preventDefault();
+    if (!canalAtivo || !destinatario.trim() || emEnvio) return;
+
+    const payload = {
+      roteiro_id: roteiro.id || `${roteiro.origem}-${roteiro.destino}`,
+      canal: canalAtivo,
+      destinatario: destinatario.trim(),
+      destino: roteiro.destino,
+      guia_texto: textoGuiaStream || roteiro.guia || '',
+      idioma,
+    };
+
+    setEnviandoLocal(true);
+    setStatusEnvio(null);
+    try {
+      if (onDespachar) {
+        await onDespachar(payload);
+      } else {
+        await despacharRoteiroApi(payload, userId, idioma);
+      }
+      setStatusEnvio({
+        tipo: 'success',
+        mensagem: `Roteiro despachado via ${canalAtivo === 'email' ? 'E-mail' : 'WhatsApp'} para ${destinatario.trim()}.`,
+      });
+      setDestinatario('');
+      setCanalAtivo(null);
+    } catch (err) {
+      if (!onDespachar) {
+        reportarErroDlqApi(
+          {
+            origem: 'frontend:BotoesControleViagem',
+            endpoint: '/roteiros/despachar',
+            erro: err?.message || 'Erro ao despachar roteiro',
+            stack_trace: err?.stack || '',
+            payload_resumo: `canal=${canalAtivo} destino=${roteiro.destino}`,
+          },
+          userId
+        );
+      }
+      setStatusEnvio({
+        tipo: 'error',
+        mensagem: 'Falha ao despachar roteiro. O incidente foi reportado.',
+      });
+    } finally {
+      setEnviandoLocal(false);
+    }
   };
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '0.5rem' }}>
-      <button
-        type="button"
-        onClick={handleAbrirGoogleMaps}
-        className="btn-outline"
-        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', fontSize: '0.8rem' }}
-      >
-        🗺️ Abrir no Maps
-      </button>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.5rem' }}>
+        <button
+          type="button"
+          onClick={handleAbrirGoogleMaps}
+          className="btn-outline"
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', fontSize: '0.8rem' }}
+        >
+          🗺️ Abrir no Maps
+        </button>
 
-      <button
-        type="button"
-        onClick={handleCompartilharWhatsApp}
-        className="btn-outline"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: '0.4rem',
-          fontSize: '0.8rem',
-          color: '#22c55e',
-          borderColor: '#22c55e',
-        }}
-      >
-        💬 WhatsApp
-      </button>
+        <button
+          type="button"
+          onClick={() => handleSelecionarCanal('email')}
+          className="btn-outline"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '0.4rem',
+            fontSize: '0.8rem',
+            color: 'var(--accent-primary)',
+            borderColor: canalAtivo === 'email' ? 'var(--accent-primary)' : 'var(--border-color)',
+            background: canalAtivo === 'email' ? 'rgba(56, 189, 248, 0.12)' : 'transparent',
+          }}
+        >
+          📧 Enviar por E-mail
+        </button>
 
-      <button
-        type="button"
-        onClick={handleDownloadGPX}
-        className="btn-outline"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: '0.4rem',
-          fontSize: '0.8rem',
-          color: 'var(--accent-primary)',
-          borderColor: 'var(--accent-primary)',
-        }}
-      >
-        📥 Baixar GPX 1.1
-      </button>
+        <button
+          type="button"
+          onClick={() => handleSelecionarCanal('whatsapp')}
+          className="btn-outline"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '0.4rem',
+            fontSize: '0.8rem',
+            color: '#22c55e',
+            borderColor: canalAtivo === 'whatsapp' ? '#22c55e' : 'var(--border-color)',
+            background: canalAtivo === 'whatsapp' ? 'rgba(34, 197, 94, 0.12)' : 'transparent',
+          }}
+        >
+          💬 Enviar por WhatsApp
+        </button>
+      </div>
+
+      {canalAtivo && (
+        <form
+          onSubmit={handleEnviarMulticanal}
+          style={{
+            display: 'flex',
+            gap: '0.5rem',
+            alignItems: 'center',
+            background: 'var(--bg-secondary)',
+            padding: '0.65rem',
+            borderRadius: 'var(--radius-sm)',
+            border: '1px solid var(--border-color)',
+          }}
+        >
+          <input
+            type={canalAtivo === 'email' ? 'email' : 'tel'}
+            className="form-input"
+            placeholder={
+              canalAtivo === 'email'
+                ? 'Digite o e-mail de destino...'
+                : 'Digite o WhatsApp com DDD (ex: 86999990000)...'
+            }
+            aria-label={canalAtivo === 'email' ? 'E-mail de destino' : 'WhatsApp de destino'}
+            value={destinatario}
+            onChange={(e) => setDestinatario(e.target.value)}
+            required
+            style={{ flex: 1, marginBottom: 0 }}
+          />
+          <button type="submit" className="btn-primary" disabled={emEnvio} style={{ width: 'auto', padding: '0.5rem 0.9rem' }}>
+            {emEnvio ? 'Enviando...' : 'Despachar'}
+          </button>
+        </form>
+      )}
+
+      {statusEnvio && (
+        <div
+          role="status"
+          style={{
+            fontSize: '0.8rem',
+            padding: '0.45rem 0.65rem',
+            borderRadius: 'var(--radius-sm)',
+            background: statusEnvio.tipo === 'success' ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
+            color: statusEnvio.tipo === 'success' ? 'var(--accent-secondary)' : 'var(--accent-danger)',
+          }}
+        >
+          {statusEnvio.mensagem}
+        </div>
+      )}
     </div>
   );
 }

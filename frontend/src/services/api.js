@@ -4,23 +4,33 @@
 
 import { API_BASE_URL } from '../config';
 
+let idiomaAtual = 'pt-BR';
+
+export function setIdiomaApi(idioma) {
+  if (idioma) {
+    idiomaAtual = idioma;
+  }
+}
+
+export function getIdiomaApi() {
+  return idiomaAtual;
+}
+
 /**
- * Dispara requisição REST medindo latência e capturando cabeçalhos de telemetria.
+ * Dispara requisição REST propagando Accept-Language e identificação do usuário.
  */
-async function request(endpoint, options = {}, userId = 'guest_anonimo') {
+async function request(endpoint, options = {}, userId = 'guest_anonimo', idioma = idiomaAtual) {
   const url = `${API_BASE_URL}${endpoint}`;
   const headers = {
     'Content-Type': 'application/json',
     'X-User-Id': userId,
+    'Accept-Language': idioma || idiomaAtual,
     ...(options.headers || {}),
   };
 
   const inicio = performance.now();
   const response = await fetch(url, { ...options, headers });
   const duracaoFrontMs = Math.round(performance.now() - inicio);
-
-  const processTimeHeader = response.headers.get('X-Process-Time') || '0ms';
-  const requestId = response.headers.get('X-Request-ID') || '';
 
   if (!response.ok) {
     let erroDetalhe = 'Erro ao processar requisição';
@@ -33,7 +43,6 @@ async function request(endpoint, options = {}, userId = 'guest_anonimo') {
     const error = new Error(erroDetalhe);
     error.status = response.status;
     error.duracaoFrontMs = duracaoFrontMs;
-    error.processTimeHeader = processTimeHeader;
     throw error;
   }
 
@@ -42,64 +51,100 @@ async function request(endpoint, options = {}, userId = 'guest_anonimo') {
     data,
     meta: {
       duracaoFrontMs,
-      processTimeHeader,
-      requestId,
       status: response.status,
     },
   };
 }
 
-export async function planejarViagemApi(payload, userId) {
+export async function planejarViagemApi(payload, userId, idioma = idiomaAtual) {
   return request('/roteiros/planejar', {
     method: 'POST',
     body: JSON.stringify(payload),
-  }, userId);
+  }, userId, idioma);
 }
 
-export async function obterMapaRotaApi(payload, userId) {
+export async function obterMapaRotaApi(payload, userId, idioma = idiomaAtual) {
   return request('/roteiros/mapa-rota', {
     method: 'POST',
     body: JSON.stringify(payload),
-  }, userId);
+  }, userId, idioma);
 }
 
-export async function calcularCustosApi(payload, userId) {
+export async function calcularCustosApi(payload, userId, idioma = idiomaAtual) {
   return request('/roteiros/custos', {
     method: 'POST',
     body: JSON.stringify(payload),
-  }, userId);
+  }, userId, idioma);
 }
 
-export async function obterMinhasViagensApi(userId) {
-  return request('/roteiros/minhas-viagens', { method: 'GET' }, userId);
+export async function obterMinhasViagensApi(userId, idioma = idiomaAtual) {
+  return request('/roteiros/minhas-viagens', { method: 'GET' }, userId, idioma);
 }
 
-export async function excluirViagemApi(roteiroId, userId) {
-  return request(`/roteiros/${roteiroId}`, { method: 'DELETE' }, userId);
+export async function excluirViagemApi(roteiroId, userId, idioma = idiomaAtual) {
+  return request(`/roteiros/${roteiroId}`, { method: 'DELETE' }, userId, idioma);
 }
 
-export async function marcarVisitaApi(roteiroId, atrativo, visitado, userId) {
+export async function marcarVisitaApi(roteiroId, atrativo, visitado, userId, idioma = idiomaAtual) {
   return request(`/roteiros/${roteiroId}/visitas`, {
     method: 'PATCH',
     body: JSON.stringify({ atrativo, visitado }),
-  }, userId);
+  }, userId, idioma);
 }
 
-export async function obterTelemetriaApi() {
-  const url = `${API_BASE_URL}/telemetria`;
-  const res = await fetch(url);
-  return res.json();
+export async function enviarMensagemChatApi(payload, userId = 'guest_anonimo', idioma = idiomaAtual) {
+  const idiomaReq = idioma || payload?.idioma || idiomaAtual;
+  return request('/roteiros/chat', {
+    method: 'POST',
+    body: JSON.stringify({ ...payload, idioma: idiomaReq }),
+  }, userId, idiomaReq);
+}
+
+export async function despacharRoteiroApi(payload, userId = 'guest_anonimo', idioma = idiomaAtual) {
+  const idiomaReq = idioma || payload?.idioma || idiomaAtual;
+  return request('/roteiros/despachar', {
+    method: 'POST',
+    body: JSON.stringify({ ...payload, idioma: idiomaReq }),
+  }, userId, idiomaReq);
+}
+
+export async function reportarErroDlqApi(payload, userId = 'guest_anonimo') {
+  try {
+    const url = `${API_BASE_URL}/suporte/dlq`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-User-Id': userId,
+        'Accept-Language': idiomaAtual,
+      },
+      body: JSON.stringify({
+        origem: payload?.origem || 'frontend',
+        endpoint: payload?.endpoint || 'desconhecido',
+        erro: String(payload?.erro || 'Erro desconhecido'),
+        stack_trace: payload?.stack_trace || '',
+        payload_resumo: payload?.payload_resumo || '',
+      }),
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch (_) {
+    return null;
+  }
 }
 
 /**
  * Consome fluxo em tempo real de Server-Sent Events (SSE) via ReadableStream.
  */
-export async function consumirStreamGuiaSSE(payload, onChunk, onDone, onError) {
+export async function consumirStreamGuiaSSE(payload, onChunk, onDone, onError, idioma = idiomaAtual) {
   const url = `${API_BASE_URL}/roteiros/stream-guia`;
   try {
     const response = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept-Language': idioma || idiomaAtual,
+      },
       body: JSON.stringify(payload),
     });
 

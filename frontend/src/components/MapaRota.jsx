@@ -3,7 +3,14 @@ import L from 'leaflet';
 import { calcularCustosApi } from '../services/api';
 import BotoesControleViagem from './BotoesControleViagem';
 
-export default function MapaRota({ roteiro, userId }) {
+export default function MapaRota({
+  roteiro,
+  userId,
+  idioma = 'pt-BR',
+  textoGuiaStream = '',
+  onDespachar,
+  despachando = false,
+}) {
   const mapRef = useRef(null);
   const leafletInstance = useRef(null);
   const polylineLayer = useRef(null);
@@ -83,23 +90,41 @@ export default function MapaRota({ roteiro, userId }) {
         .addTo(markersLayer.current);
     }
 
-    // Marcadores de postos por autonomia
-    if (roteiro.paradas_recarga) {
-      roteiro.paradas_recarga.forEach((p) => {
-        const iconeHtml = p.tipo.includes('Eletroposto') ? '⚡' : '⛽';
-        const customIcon = L.divIcon({
-          className: 'custom-map-icon',
-          html: `<div style="background:var(--bg-secondary); border:2px solid var(--accent-warning); border-radius:50%; width:28px; height:28px; display:flex; align-items:center; justify-content:center; font-size:14px; box-shadow:var(--shadow-md);">${iconeHtml}</div>`,
-          iconSize: [28, 28],
-        });
+    // Marcadores de postos ANP (pop-up ativado exclusivamente por clique via bindPopup, sem hover tooltip)
+    const postosAnp =
+      roteiro.paradas_recarga?.length > 0
+        ? roteiro.paradas_recarga
+        : roteiro.postos_anp || [];
 
-        L.marker([p.lat, p.lon], { icon: customIcon })
-          .bindPopup(
-            `<b>${p.nome}</b><br/>${p.tipo}<br/>Tempo estimado: ${p.tempo_estimado_min} min<br/>Margem reserva: ${p.reserva_restante_pct}%`
-          )
-          .addTo(markersLayer.current);
+    postosAnp.forEach((p) => {
+      const isEl = p.tipo?.includes('Eletroposto');
+      const iconeHtml = isEl ? '⚡' : '⛽';
+      const customIcon = L.divIcon({
+        className: 'custom-map-icon',
+        html: `<div style="background:var(--bg-secondary); border:2px solid var(--accent-warning); border-radius:50%; width:28px; height:28px; display:flex; align-items:center; justify-content:center; font-size:14px; box-shadow:var(--shadow-md);">${iconeHtml}</div>`,
+        iconSize: [28, 28],
       });
-    }
+
+      const combustiveisTexto = Array.isArray(p.combustiveis) && p.combustiveis.length > 0
+        ? p.combustiveis.join(', ')
+        : (typeof p.combustiveis === 'string' && p.combustiveis) || 'Não informado';
+
+      const popupHtml = `
+        <div class="posto-anp-popup" style="min-width:210px; line-height:1.45;">
+          <strong>${p.nome || p.razao_social || 'Posto ANP'}</strong><br/>
+          ${p.razao_social ? `<span><b>Razão Social:</b> ${p.razao_social}</span><br/>` : ''}
+          <span><b>CNPJ:</b> ${p.cnpj || 'Não informado'}</span><br/>
+          <span><b>Avaliação:</b> ${p.avaliacao != null ? `⭐ ${p.avaliacao}` : 'N/A'}</span><br/>
+          <span><b>Tempo de autorização ANP:</b> ${p.tempo_autorizacao_anp || 'Não informado'}</span><br/>
+          <span><b>Combustíveis:</b> ${combustiveisTexto}</span>
+          ${p.tipo ? `<br/><small>${p.tipo}${p.tempo_estimado_min != null ? ` • ${p.tempo_estimado_min} min` : ''}${p.reserva_restante_pct != null ? ` • Reserva ${p.reserva_restante_pct}%` : ''}</small>` : ''}
+        </div>
+      `;
+
+      L.marker([p.lat, p.lon], { icon: customIcon })
+        .bindPopup(popupHtml)
+        .addTo(markersLayer.current);
+    });
   }, [roteiro]);
 
   if (!roteiro) {
@@ -158,8 +183,15 @@ export default function MapaRota({ roteiro, userId }) {
       {/* Container Leaflet */}
       <div ref={mapRef} className="map-container" />
 
-      {/* Ações Rápidas: Maps, WhatsApp e GPX */}
-      <BotoesControleViagem roteiro={roteiro} />
+      {/* Ações Rápidas: Maps e Despacho Multicanal (E-mail e WhatsApp) */}
+      <BotoesControleViagem
+        roteiro={roteiro}
+        userId={userId}
+        idioma={idioma}
+        textoGuiaStream={textoGuiaStream}
+        onDespachar={onDespachar}
+        despachando={despachando}
+      />
 
       {/* Sanfona de Topografia & Relevo */}
       <div style={{ border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)', overflow: 'hidden' }}>

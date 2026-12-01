@@ -1,9 +1,8 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import Header from './components/Header';
 import RoteiroForm from './components/RoteiroForm';
 import MapaRota from './components/MapaRota';
 import RoteiroResult from './components/RoteiroResult';
-import TelemetriaCard from './components/TelemetriaCard';
 import HistoricoViagens from './components/HistoricoViagens';
 import ErrorBoundary from './components/ErrorBoundary';
 import Toast from './components/Toast';
@@ -14,11 +13,24 @@ import { useTheme } from './hooks/useTheme';
 import { useToasts } from './hooks/useToasts';
 import { useViagem } from './hooks/useViagem';
 import { useNetworkStatus } from './hooks/useNetworkStatus';
+import { setIdiomaApi, reportarErroDlqApi } from './services/api';
+
+const IDIOMAS_SUPORTADOS = [
+  { codigo: 'pt-BR', label: '🇧🇷 Português (BR)' },
+  { codigo: 'en', label: '🇺🇸 English' },
+  { codigo: 'es', label: '🇪🇸 Español' },
+  { codigo: 'fr', label: '🇫🇷 Français' },
+  { codigo: 'zh', label: '🇨🇳 中文' },
+  { codigo: 'hi', label: '🇮🇳 हिन्दी' },
+  { codigo: 'ar', label: '🇸🇦 العربية' },
+  { codigo: 'ru', label: '🇷🇺 Русский' },
+];
 
 export default function App() {
   const { theme, toggleTheme } = useTheme();
   const { toasts, addToast, removeToast } = useToasts();
   const isOnline = useNetworkStatus();
+  const [idioma, setIdioma] = useState('pt-BR');
 
   const {
     usuario,
@@ -29,18 +41,62 @@ export default function App() {
     logoutCompleto,
   } = useAuth();
 
+  useEffect(() => {
+    setIdiomaApi(idioma);
+  }, [idioma]);
+
   const {
     roteiroAtual,
     setRoteiroAtual,
     viagensSalvas,
-    telemetria,
     carregando,
     streamingGuia,
     textoGuiaStream,
+    despachando,
     planejarViagem,
     excluirViagem,
     alternarVisitaAtrativo,
-  } = useViagem(usuario?.user_id, addToast);
+    despacharRoteiro,
+  } = useViagem(usuario?.user_id, addToast, idioma);
+
+  // Degradação graciosa: captura falhas globais não tratadas e reporta ao DLQ
+  useEffect(() => {
+    const userId = usuario?.user_id || 'guest_anonimo';
+    const handleWindowError = (event) => {
+      reportarErroDlqApi(
+        {
+          origem: 'frontend:window.onerror',
+          endpoint: window.location.pathname,
+          erro: event?.message || 'Erro de runtime no frontend',
+          stack_trace: event?.error?.stack || '',
+          payload_resumo: `idioma=${idioma}`,
+        },
+        userId
+      );
+      addToast('Ocorreu uma instabilidade inesperada. O suporte foi notificado.', 'warning');
+    };
+
+    const handleUnhandledRejection = (event) => {
+      const reason = event?.reason;
+      reportarErroDlqApi(
+        {
+          origem: 'frontend:unhandledrejection',
+          endpoint: window.location.pathname,
+          erro: reason?.message || String(reason || 'Promise rejeitada'),
+          stack_trace: reason?.stack || '',
+          payload_resumo: `idioma=${idioma}`,
+        },
+        userId
+      );
+    };
+
+    window.addEventListener('error', handleWindowError);
+    window.addEventListener('unhandledrejection', handleUnhandledRejection);
+    return () => {
+      window.removeEventListener('error', handleWindowError);
+      window.removeEventListener('unhandledrejection', handleUnhandledRejection);
+    };
+  }, [usuario?.user_id, idioma, addToast]);
 
   // Listener para evento customizado de simulação de Google Login
   useEffect(() => {
@@ -74,6 +130,41 @@ export default function App() {
           }}
         />
 
+        {/* Barra de Idioma no Layout/Header */}
+        <div
+          style={{
+            background: 'var(--bg-secondary)',
+            borderBottom: '1px solid var(--border-color)',
+            padding: '0.45rem 1.25rem',
+            display: 'flex',
+            justifyContent: 'flex-end',
+            alignItems: 'center',
+            gap: '0.5rem',
+          }}
+        >
+          <label htmlFor="seletorIdioma" style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+            🌐 Idioma:
+          </label>
+          <select
+            id="seletorIdioma"
+            aria-label="Seletor de idioma"
+            className="form-select"
+            style={{ width: 'auto', padding: '0.2rem 0.6rem', fontSize: '0.82rem' }}
+            value={idioma}
+            onChange={(e) => {
+              const novoIdioma = e.target.value;
+              setIdioma(novoIdioma);
+              setIdiomaApi(novoIdioma);
+            }}
+          >
+            {IDIOMAS_SUPORTADOS.map((lang) => (
+              <option key={lang.codigo} value={lang.codigo}>
+                {lang.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
         {!isOnline && (
           <div
             style={{
@@ -104,15 +195,23 @@ export default function App() {
             />
           </aside>
 
-          {/* Coluna Direita: Mapa Leaflet, Telemetria e Resultados */}
+          {/* Coluna Direita: Mapa Leaflet e Resultados */}
           <section style={{ display: 'flex', flexDirection: 'column' }}>
-            <MapaRota roteiro={roteiroAtual} userId={usuario?.user_id} />
-            <TelemetriaCard telemetria={telemetria} />
+            <MapaRota
+              roteiro={roteiroAtual}
+              userId={usuario?.user_id}
+              idioma={idioma}
+              textoGuiaStream={textoGuiaStream}
+              onDespachar={despacharRoteiro}
+              despachando={despachando}
+            />
             <RoteiroResult
               roteiro={roteiroAtual}
               textoGuiaStream={textoGuiaStream}
               streamingGuia={streamingGuia}
               onAlternarVisita={alternarVisitaAtrativo}
+              idioma={idioma}
+              userId={usuario?.user_id}
             />
           </section>
         </main>
