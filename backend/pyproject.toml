@@ -1,0 +1,42 @@
+[project]
+name = "guia-turista-inteligente-backend"
+version = "2.0.0"
+description = "API ASGI FastAPI com SQLAlchemy 2.0, Alembic, Pydantic v2 e integração EDA n8n"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "pydantic>=2.9.0",
+    "pydantic-settings>=2.6.0",
+    "httpx>=0.27.0",
+    "sqlalchemy>=2.0.36",
+    "alembic>=1.14.0",
+    "psycopg[binary]>=3.2.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+    "pytest-cov>=6.0.0",
+    "ruff>=0.8.0",
+    "taskipy>=1.14.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = "."
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+preview = true
+select = ["I", "F", "E", "W", "PL", "PT"]
+
+[tool.taskipy.tasks]
+lint = "ruff check ."
+format = "ruff format ."
+run = "uvicorn app.main:app --reload --port 8001"
+test = "pytest -s -x --cov=app -vv"
+post_test = "coverage html"

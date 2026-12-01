@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     PORT: int = 8001
     HOST: str = "0.0.0.0"
 
+    # Banco de Dados (Twelve-Factor via .env)
+    DATABASE_URL: str = "sqlite:///./guia_turista.db"
+
     # Segurança e Sessão
     SECRET_KEY: str = "guia-turista-secret-key-2026-production"
     GOOGLE_CLIENT_ID: str = "mock-google-client-id.apps.googleusercontent.com"
