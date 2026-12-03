@@ -1,28 +1,34 @@
 """Roteador principal de planejamento de viagens, mapas, SSE e persistência."""
 
 import asyncio
+import hmac
 import json
 import time
 import uuid
 from typing import Annotated, Any
 import httpx
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Query, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Path, Query, Request, Response, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.core.catalogo import DESTINOS_CATALOGO
-from app.core.config import get_settings
+from app.core.config import SUPPORT_API_KEY, get_settings
 from app.core.database import get_db
 from app.core.dependencies import obter_http_client, obter_usuario_ativo
 from app.models import Roteiro
-from app.routers.telemetria import incrementar_metricas
+from app.routers.telemetria import INICIO_SERVIDOR, incrementar_metricas, obter_telemetria
 from app.schemas.roteiros import (
+    ChatRoteiroRequest,
+    ChatRoteiroResponse,
     CompartilharRequest,
     CustosRequest,
+    DespacharRoteiroN8NRequest,
+    DespacharRoteiroN8NResponse,
     DespachoRoteiroRequest,
     GuiaChatRequest,
     GuiaStreamRequest,
     MapaRotaRequest,
+    PostosRecomendadosResponse,
     RoteiroRequest,
     VisitaPatchRequest,
 )
@@ -36,6 +42,7 @@ from app.services.gemini_service import (
     normalizar_idioma,
 )
 from app.services.gpx_service import gerar_xml_gpx
+from app.services.n8n_service import N8NService
 from app.services.postos_service import (
     calcular_paradas_autonomia,
     consultar_postos_anp_rota,
@@ -63,14 +70,9 @@ async def despachar_compartilhamento_background(roteiro_id: str, canal: str, des
 
 async def despachar_roteiro_n8n_background(payload_dict: dict[str, Any]):
     """Envia o roteiro para o webhook de despacho multicanal do n8n em segundo plano."""
-    url = settings.N8N_DESPACHAR_WEBHOOK_URL
-    if not url:
-        return
-    try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            await client.post(url, json=payload_dict)
-    except Exception as exc:
-        print(f"[BACKGROUND] Falha ao despachar roteiro para n8n ({url}): {exc}")
+    url = settings.N8N_DESPACHAR_WEBHOOK_URL or settings.N8N_ROTEIRO_WEBHOOK_URL
+    service = N8NService(roteiro_webhook_url=url, timeout=10.0)
+    await service.despachar_roteiro(payload_dict)
 
 
 @router.post("/planejar", summary="Orquestração assíncrona concorrente de roteiros")
@@ -389,3 +391,161 @@ async def despachar_roteiro(
         "canal": payload.canal,
         "webhook_despachado": True,
     }
+
+
+class RoteirosController:
+    """Controlador orientado a objetos para gestão de postos ANP, chat com Gemini e despacho n8n."""
+
+    def __init__(self, n8n_service: N8NService | None = None) -> None:
+        """Inicializa o controlador injetando o serviço de mensageria n8n."""
+        self.n8n_service = n8n_service or N8NService(
+            roteiro_webhook_url=settings.N8N_DESPACHAR_WEBHOOK_URL or settings.N8N_ROTEIRO_WEBHOOK_URL
+        )
+
+    async def obter_postos_municipio(
+        self,
+        municipio: str,
+        uf: str | None = None,
+    ) -> PostosRecomendadosResponse:
+        """Consulta postos credenciados pela ANP com nota, tempo de autorização e combustíveis."""
+        postos_comb = consultar_postos_anp_rota(municipio=municipio, tipo_propulsao="combustao")
+        postos_ev = consultar_postos_anp_rota(municipio=municipio, tipo_propulsao="ev")
+        todos = postos_comb + postos_ev
+        return PostosRecomendadosResponse(
+            municipio=municipio,
+            uf=uf.upper() if uf else None,
+            total=len(todos),
+            postos=todos,
+        )
+
+    async def chat_roteiro(
+        self,
+        payload: ChatRoteiroRequest,
+        request: Request | None = None,
+    ) -> ChatRoteiroResponse:
+        """Chat interativo para refinamento do plano de viagem com Google Gemini e suporte multilíngue."""
+        header_lang = request.headers.get("Accept-Language") if request else None
+        idioma_req = payload.idioma or header_lang or "pt-BR"
+        resposta, idioma_resolvido, diag_ia = await conversar_guia_ia_async(
+            destino=payload.destino,
+            mensagem=payload.mensagem,
+            historico=payload.historico,
+            ritmo_viagem=payload.ritmo_viagem,
+            acompanhantes=payload.acompanhantes,
+            gastronomia=payload.gastronomia,
+            idioma=idioma_req,
+        )
+        return ChatRoteiroResponse(
+            resposta=resposta,
+            idioma=idioma_resolvido,
+            diagnostico_ia=diag_ia,
+        )
+
+    async def despachar_roteiro(
+        self,
+        payload: DespacharRoteiroN8NRequest | DespachoRoteiroRequest,
+        background_tasks: BackgroundTasks,
+    ) -> DespacharRoteiroN8NResponse:
+        """Despacha o roteiro via BackgroundTasks para orquestração multicanal no n8n."""
+        dados_webhook = payload.model_dump()
+        background_tasks.add_task(self.n8n_service.despachar_roteiro, dados_webhook)
+        return DespacharRoteiroN8NResponse(
+            status="agendado",
+            canal=payload.canal,
+            webhook_despachado=True,
+        )
+
+
+class TelemetriaOperacionalController:
+    """Controlador operacional orientado a objetos para telemetria de produção, ChatOps e DLQ."""
+
+    def __init__(
+        self,
+        chave_suporte: str = SUPPORT_API_KEY,
+        n8n_service: N8NService | None = None,
+    ) -> None:
+        """Inicializa o controlador operacional com chave secreta e serviço n8n."""
+        self.chave_suporte = chave_suporte
+        self.n8n_service = n8n_service or N8NService()
+
+    def verificar_token_suporte(
+        self,
+        x_support_key: str = Header(..., alias="X-Support-Key"),
+    ) -> bool:
+        """Garante que apenas requisições autenticadas do n8n ou suporte acessem a telemetria."""
+        chave_esperada = settings.SUPPORT_API_KEY or self.chave_suporte
+        if not hmac.compare_digest(x_support_key, chave_esperada):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Chave de suporte (X-Support-Key) inválida ou ausente.",
+            )
+        return True
+
+    async def obter_telemetria_operacional(self) -> dict[str, Any]:
+        """Retorna métricas consolidadas de uptime, rotas e provedores externos para o ChatOps."""
+        dados = await obter_telemetria()
+        dados["uptime_segundos"] = round(time.time() - INICIO_SERVIDOR, 2)
+        dados.setdefault("provedores", ["Open-Meteo", "OSRM", "Open-Elevation", "Google Gemini", "ANP"])
+        return dados
+
+    async def simular_falha_dlq(
+        self,
+        background_tasks: BackgroundTasks,
+        servico: str = "OSRM-Routing",
+    ) -> dict[str, Any]:
+        """Dispara incidente simulado despachando telemetria para a DLQ no n8n."""
+        codigo_rastreio = str(uuid.uuid4())
+        evento = {
+            "codigo_rastreio": codigo_rastreio,
+            "trace_id": codigo_rastreio,
+            "timestamp": time.time(),
+            "metodo": "POST",
+            "endpoint": "/api/v1/roteiros/telemetria/simular-falha",
+            "status_code": 504,
+            "erro": f"Simulação controlada de falha/timeout no serviço {servico}",
+            "origem": f"chatops:{servico}",
+            "ambiente": "produção",
+        }
+        background_tasks.add_task(self.n8n_service.notificar_falha_dlq, evento)
+        return {
+            "status": "simulado",
+            "codigo_rastreio": codigo_rastreio,
+            "servico": servico,
+            "status_code": 504,
+            "dlq_despachada": True,
+        }
+
+
+controller = RoteirosController()
+telemetria_controller = TelemetriaOperacionalController()
+
+router.add_api_route(
+    "/postos/municipio/{municipio}",
+    controller.obter_postos_municipio,
+    methods=["GET"],
+    response_model=PostosRecomendadosResponse,
+    summary="Consulta postos credenciados pela ANP por município",
+)
+router.add_api_route(
+    "/despachar-n8n",
+    controller.despachar_roteiro,
+    methods=["POST"],
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=DespacharRoteiroN8NResponse,
+    summary="Despacho multicanal assíncrono via n8n (WhatsApp / E-mail)",
+)
+router.add_api_route(
+    "/telemetria",
+    telemetria_controller.obter_telemetria_operacional,
+    methods=["GET"],
+    dependencies=[Depends(telemetria_controller.verificar_token_suporte)],
+    summary="Telemetria operacional protegida por X-Support-Key",
+)
+router.add_api_route(
+    "/telemetria/simular-falha",
+    telemetria_controller.simular_falha_dlq,
+    methods=["POST"],
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(telemetria_controller.verificar_token_suporte)],
+    summary="Simulação controlada de falha para DLQ protegida por X-Support-Key",
+)

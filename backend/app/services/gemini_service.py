@@ -28,7 +28,10 @@ IDIOMAS_NOMES = {
     "zh": "中文 (Mandarim)",
     "hi": "हिन्दी (Hindi)",
     "ar": "العربية (Árabe)",
+    "bn": "বাংলা (Bengali)",
     "ru": "Русский (Russo)",
+    "ur": "اردو (Urdu)",
+    "id": "Bahasa Indonesia",
 }
 
 _PREFIXOS_IDIOMA = {
@@ -41,7 +44,10 @@ _PREFIXOS_IDIOMA = {
     "zh": "zh",
     "hi": "hi",
     "ar": "ar",
+    "bn": "bn",
     "ru": "ru",
+    "ur": "ur",
+    "id": "id",
 }
 
 

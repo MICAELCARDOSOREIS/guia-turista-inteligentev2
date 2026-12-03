@@ -158,3 +158,55 @@ class DespachoRoteiroRequest(BaseModel):
         if not isinstance(v, str):
             raise ValueError("Campo deve ser uma string.")
         return _sanitizar_texto(v)
+
+
+class PostoANPItem(BaseModel):
+    """Representação regulatória de posto credenciado pela ANP."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    nome: str
+    tipo: str
+    lat: float
+    lon: float
+    cnpj: str
+    razao_social: str
+    avaliacao: float
+    tempo_autorizacao_anp: int
+    combustiveis: list[str]
+    rodovia: str
+    municipio: str
+    rank_regulatorio: int
+
+
+class PostosRecomendadosResponse(BaseModel):
+    """Resposta da consulta de postos credenciados pela ANP por município."""
+
+    municipio: str
+    uf: str | None = None
+    total: int
+    postos: list[PostoANPItem]
+
+
+class ChatRoteiroRequest(GuiaChatRequest):
+    """Alias semântico do contrato de entrada do chat conversacional com Gemini."""
+
+
+class ChatRoteiroResponse(BaseModel):
+    """Resposta estruturada do chat interativo multilíngue."""
+
+    resposta: str
+    idioma: str
+    diagnostico_ia: dict[str, Any] = Field(default_factory=dict)
+
+
+class DespacharRoteiroN8NRequest(DespachoRoteiroRequest):
+    """Alias semântico do contrato de despacho multicanal para o n8n."""
+
+
+class DespacharRoteiroN8NResponse(BaseModel):
+    """Resposta imediata de agendamento assíncrono no n8n."""
+
+    status: str = "agendado"
+    canal: Literal["email", "whatsapp"]
+    webhook_despachado: bool = True

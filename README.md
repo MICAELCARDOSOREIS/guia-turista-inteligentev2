@@ -109,3 +109,15 @@ npm test
 4. **Despacho Multicanal Assíncrono:** `POST /api/v1/roteiros/despachar` (E-mail e WhatsApp) orquestrado via `BackgroundTasks` + n8n.
 5. **Observabilidade, DLQ & ChatOps Telegram:** `POST /api/v1/suporte/dlq` (202 + `trace_id`) e comandos `/status`, `/uptime`, `/telemetria` e `/testardlq` protegidos por `X-Support-Key`.
 6. **Altimetria, Custos & Exportação GPX 1.1:** Perfil topográfico Open-Elevation, rateio para até 8 passageiros e download XML GPX.
+
+---
+
+## 📸 Evidências Visuais (`docs/evidencias/`)
+
+- `evidencia-01-n8n-workflows-ativos.png`: *(pendente — captura autenticada no canvas do n8n Cloud com os 4 workflows ativos)*
+- `evidencia-02-telegram-alerta-dlq.png`: *(pendente — captura do alerta de incidente DLQ no canal privado do Telegram)*
+- `evidencia-03-telegram-chatops-status.png`: *(pendente — captura do comando `/status` ou `/uptime` no bot ChatOps do Telegram)*
+- [`evidencia-04-mapa-postos-anp-clique.png`](docs/evidencias/evidencia-04-mapa-postos-anp-clique.png): Pop-up consolidado de parada ANP acionado por clique no marcador do mapa Leaflet.
+- [`evidencia-05-chat-gemini-multilingue.png`](docs/evidencias/evidencia-05-chat-gemini-multilingue.png): Chat interativo multilíngue com Google Gemini (`en-US`) preservando toponímia brasileira.
+- `evidencia-06-despacho-multicanal-entrega.png`: *(pendente — captura da caixa de entrada do e-mail ou tela do WhatsApp com roteiro entregue)*
+- [`evidencia-07-terminal-fastapi-backgroundtasks.png`](docs/evidencias/evidencia-07-terminal-fastapi-backgroundtasks.png): Logs do servidor FastAPI ASGI registrando requisições e despacho não-bloqueante (`202 Accepted`).

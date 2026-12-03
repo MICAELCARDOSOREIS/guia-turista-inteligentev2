@@ -17,13 +17,16 @@ import { setIdiomaApi, reportarErroDlqApi } from './services/api';
 
 const IDIOMAS_SUPORTADOS = [
   { codigo: 'pt-BR', label: '🇧🇷 Português (BR)' },
-  { codigo: 'en', label: '🇺🇸 English' },
-  { codigo: 'es', label: '🇪🇸 Español' },
-  { codigo: 'fr', label: '🇫🇷 Français' },
-  { codigo: 'zh', label: '🇨🇳 中文' },
-  { codigo: 'hi', label: '🇮🇳 हिन्दी' },
-  { codigo: 'ar', label: '🇸🇦 العربية' },
-  { codigo: 'ru', label: '🇷🇺 Русский' },
+  { codigo: 'en-US', label: '🇺🇸 English' },
+  { codigo: 'zh-CN', label: '🇨🇳 中文 (Mandarim)' },
+  { codigo: 'hi-IN', label: '🇮🇳 हिन्दी (Hindi)' },
+  { codigo: 'es-ES', label: '🇪🇸 Español' },
+  { codigo: 'fr-FR', label: '🇫🇷 Français' },
+  { codigo: 'ar-SA', label: '🇸🇦 العربية (Árabe)' },
+  { codigo: 'bn-BD', label: '🇧🇩 বাংলা (Bengali)' },
+  { codigo: 'ru-RU', label: '🇷🇺 Русский (Russo)' },
+  { codigo: 'ur-PK', label: '🇵🇰 اردو (Urdu)' },
+  { codigo: 'id-ID', label: '🇮🇩 Bahasa Indonesia' },
 ];
 
 export default function App() {

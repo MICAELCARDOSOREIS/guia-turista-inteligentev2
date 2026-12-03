@@ -42,6 +42,7 @@ class Settings(BaseSettings):
     N8N_WEBHOOK_TEST_URL: str = "https://n8n-363358277608.us-west1.run.app/webhook-test/turismo-novo-ponto"
     N8N_DLQ_WEBHOOK_URL: str = "https://n8n-363358277608.us-west1.run.app/webhook/turismo-dlq"
     N8N_DESPACHAR_WEBHOOK_URL: str = "https://n8n-363358277608.us-west1.run.app/webhook/turismo-despachar-roteiro"
+    N8N_ROTEIRO_WEBHOOK_URL: str = "https://n8n-363358277608.us-west1.run.app/webhook/turismo-despachar-roteiro"
 
     # Suporte & ChatOps (Telegram)
     SUPPORT_API_KEY: str = "guia-turista-support-key-2026"
@@ -62,3 +63,10 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+_default_settings = get_settings()
+N8N_WEBHOOK_URL: str = _default_settings.N8N_WEBHOOK_URL
+N8N_DLQ_WEBHOOK_URL: str = _default_settings.N8N_DLQ_WEBHOOK_URL
+N8N_ROTEIRO_WEBHOOK_URL: str = _default_settings.N8N_ROTEIRO_WEBHOOK_URL or _default_settings.N8N_DESPACHAR_WEBHOOK_URL
+SUPPORT_API_KEY: str = _default_settings.SUPPORT_API_KEY

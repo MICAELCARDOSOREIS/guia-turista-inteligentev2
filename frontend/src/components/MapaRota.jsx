@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import { calcularCustosApi } from '../services/api';
 import BotoesControleViagem from './BotoesControleViagem';
 
@@ -47,26 +48,43 @@ export default function MapaRota({
     atualizarCustos();
   }, [passageiros, roteiro, userId]);
 
-  // Inicializa mapa Leaflet
+  const temRoteiro = Boolean(roteiro);
+
+  // Inicializa e limpa instância Leaflet quando o container do mapa monta/desmonta
   useEffect(() => {
-    if (!mapRef.current) return;
+    if (!temRoteiro || !mapRef.current) return;
 
-    if (!leafletInstance.current) {
-      const map = L.map(mapRef.current).setView([-4.0, -42.0], 7);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors',
-      }).addTo(map);
+    const map = L.map(mapRef.current).setView([-4.0, -42.0], 7);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+    }).addTo(map);
 
-      polylineLayer.current = L.layerGroup().addTo(map);
-      markersLayer.current = L.layerGroup().addTo(map);
-      leafletInstance.current = map;
-    }
+    polylineLayer.current = L.layerGroup().addTo(map);
+    markersLayer.current = L.layerGroup().addTo(map);
+    leafletInstance.current = map;
 
+    const rafId = requestAnimationFrame(() => {
+      map.invalidateSize?.();
+    });
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      map.remove?.();
+      leafletInstance.current = null;
+      polylineLayer.current = null;
+      markersLayer.current = null;
+    };
+  }, [temRoteiro]);
+
+  // Atualiza traçado e marcadores no mapa Leaflet
+  useEffect(() => {
     const map = leafletInstance.current;
+    if (!map || !polylineLayer.current || !markersLayer.current) return;
+
     polylineLayer.current.clearLayers();
     markersLayer.current.clearLayers();
 
-    if (!roteiro?.rota?.coordinates) return;
+    if (!roteiro?.rota?.coordinates?.length) return;
 
     const coords = roteiro.rota.coordinates.map((c) => [c[1], c[0]]);
 
@@ -77,6 +95,7 @@ export default function MapaRota({
       opacity: 0.85,
     }).addTo(polylineLayer.current);
 
+    map.invalidateSize?.();
     map.fitBounds(polyline.getBounds(), { padding: [30, 30] });
 
     // Marcadores de Origem e Destino
