@@ -1,16 +1,12 @@
 """Testes do router de turismo e integração assíncrona com n8n webhook."""
 
-import pytest
 from unittest.mock import AsyncMock, patch
+
 import httpx
 from fastapi.testclient import TestClient
 
-from app.main import app
 
-client = TestClient(app)
-
-
-def test_criar_ponto_turistico_sucesso():
+def test_criar_ponto_turistico_sucesso(client: TestClient):
     payload = {
         "nome": "Cânion do Rio Poty",
         "cidade": "Buriti dos Montes",
@@ -35,7 +31,7 @@ def test_criar_ponto_turistico_sucesso():
     assert dados["webhook_status_code"] == 200
 
 
-def test_criar_ponto_turistico_uf_invalida():
+def test_criar_ponto_turistico_uf_invalida(client: TestClient):
     payload = {
         "nome": "Ponto Fake",
         "cidade": "Cidade X",
@@ -48,7 +44,7 @@ def test_criar_ponto_turistico_uf_invalida():
     assert "UF inválida" in response.text
 
 
-def test_criar_ponto_turistico_resiliencia_webhook_timeout():
+def test_criar_ponto_turistico_resiliencia_webhook_timeout(client: TestClient):
     payload = {
         "nome": "Pedra Furada",
         "cidade": "São Raimundo Nonato",
@@ -69,7 +65,18 @@ def test_criar_ponto_turistico_resiliencia_webhook_timeout():
     assert "Timeout" in dados["webhook_mensagem"]
 
 
-def test_listar_pontos_turisticos():
+def test_listar_pontos_turisticos(client: TestClient):
+    payload = {
+        "nome": "Delta do Parnaíba",
+        "cidade": "Parnaíba",
+        "uf": "PI",
+        "latitude": -2.9056,
+        "longitude": -41.7767,
+        "categoria": "Ecoturismo",
+    }
+    with patch("httpx.AsyncClient.post", return_value=httpx.Response(status_code=200)):
+        client.post("/turismo/pontos", json=payload)
+
     response = client.get("/turismo/pontos")
     assert response.status_code == 200
     dados = response.json()

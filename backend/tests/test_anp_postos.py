@@ -125,3 +125,21 @@ async def test_endpoint_mapa_rota_retorna_postos_anp_ranqueados(async_client: As
     assert "postos_anp" in dados
     assert len(dados["postos_anp"]) >= 1
     assert CAMPOS_OBRIGATORIOS_ANP.issubset(dados["postos_anp"][0].keys())
+
+
+def test_corredor_rota_exclui_postos_fora_da_rodovia():
+    coords_the_phb = [
+        [-42.8016, -5.0892],  # Teresina
+        [-42.1686, -4.8278],  # Campo Maior
+        [-41.7769, -4.2736],  # Piripiri
+        [-41.7094, -3.9283],  # Piracuruca
+        [-41.7767, -2.9056],  # Parnaíba
+    ]
+    postos = consultar_postos_anp_rota(
+        coordinates=coords_the_phb,
+        tipo_propulsao="combustao",
+    )
+    municipios = {p["municipio"] for p in postos}
+    assert "Piripiri" in municipios
+    assert "Parnaíba" in municipios
+    assert "Luís Correia" not in municipios

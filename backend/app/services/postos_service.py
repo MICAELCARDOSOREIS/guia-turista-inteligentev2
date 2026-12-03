@@ -40,7 +40,7 @@ def _distancia_minima_rota(
     melhor_dist = float("inf")
     melhor_idx = 0
     # Amostragem para rotas muito longas sem perder precisão
-    passo = max(1, len(coordinates) // 120)
+    passo = max(1, len(coordinates) // 300)
     indices = list(range(0, len(coordinates), passo))
     if (len(coordinates) - 1) not in indices:
         indices.append(len(coordinates) - 1)
@@ -121,11 +121,11 @@ def consultar_postos_anp_rota(
             dist_rota, km_est = 0.0, 0.0
         avaliados.append((dist_rota, score, km_est, p))
 
-    # Se houver coordenadas, priorizamos postos dentro do corredor de 60km da rota
+    # Se houver coordenadas, filtramos apenas postos realmente ao longo da rodovia (corredor de 6 km)
     if coordinates and len(coordinates) > 0:
-        no_corredor = [item for item in avaliados if item[0] <= 60.0]
-        if no_corredor:
-            avaliados = no_corredor
+        avaliados = [item for item in avaliados if item[0] <= 6.0]
+        if not avaliados:
+            return []
 
     # Ordena pelo maior score regulatório (desempate por menor distância até a rota)
     avaliados.sort(key=lambda item: (-item[1], item[0]))

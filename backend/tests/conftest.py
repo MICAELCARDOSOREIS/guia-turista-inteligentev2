@@ -84,7 +84,12 @@ def client(session: Session):
 
 
 @pytest_asyncio.fixture
-async def async_client():
-    """Fornece AsyncClient HTTPX contra a aplicação ASGI."""
+async def async_client(session: Session):
+    """Fornece AsyncClient HTTPX contra a aplicação ASGI com sessão in-memory."""
+    def get_db_override():
+        yield session
+
+    app.dependency_overrides[get_db] = get_db_override
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
         yield ac
+    app.dependency_overrides.clear()

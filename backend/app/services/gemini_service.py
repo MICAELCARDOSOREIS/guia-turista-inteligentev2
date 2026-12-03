@@ -1,16 +1,19 @@
 """Serviço de geração e streaming de guia turístico com IA (Google Gemini)."""
 
 import asyncio
+import json
+import logging
 from typing import AsyncGenerator, Any
 import httpx
 from app.core.config import get_settings
 
+logger = logging.getLogger("app.services.gemini")
 settings = get_settings()
 
 SYSTEM_PROMPT = """Você é o Guia do Turista Inteligente, assistente de bordo ultra-objetivo e minimalista.
 Diretrizes inegociáveis de concisão:
 1. Identidade Local: Exatamente 1 frase direta (máximo 20 palavras) resumindo a essência cultural do destino.
-2. Roteiro Prático: Dividido estritamente em Manhã, Tarde e Noite para cada dia (máximo 15 palavras por turno).
+2. Roteiro Prático: Dividido pelos três turnos do dia (manhã, tarde e noite — sempre traduzindo os rótulos dos turnos para o idioma solicitado) para cada dia (máximo 15 palavras por turno).
 3. Gastronomia: Exatamente 1 frase citando 2 a 3 sabores emblemáticos e onde saboreá-los.
 4. Orientações e Clima: Exatamente 1 frase conectando a temperatura informada ao vestuário e hidratação.
 Sem enrolação, sem clichês e sem introduções prolixas."""
@@ -22,6 +25,23 @@ IDIOMAS_NOMES = {
     "fr": "Français",
     "de": "Deutsch",
     "it": "Italiano",
+    "zh": "中文 (Mandarim)",
+    "hi": "हिन्दी (Hindi)",
+    "ar": "العربية (Árabe)",
+    "ru": "Русский (Russo)",
+}
+
+_PREFIXOS_IDIOMA = {
+    "pt": "pt-BR",
+    "en": "en",
+    "es": "es",
+    "fr": "fr",
+    "de": "de",
+    "it": "it",
+    "zh": "zh",
+    "hi": "hi",
+    "ar": "ar",
+    "ru": "ru",
 }
 
 
@@ -30,27 +50,36 @@ def normalizar_idioma(idioma: str | None) -> str:
     if not idioma or not idioma.strip():
         return "pt-BR"
     primeiro = idioma.split(",")[0].split(";")[0].strip().lower()
-    if primeiro.startswith("pt") or primeiro == "*":
+    if primeiro == "*":
         return "pt-BR"
-    if primeiro.startswith("en"):
-        return "en"
-    if primeiro.startswith("es"):
-        return "es"
-    if primeiro.startswith("fr"):
-        return "fr"
-    if primeiro.startswith("de"):
-        return "de"
-    if primeiro.startswith("it"):
-        return "it"
-    return primeiro
+    prefixo = primeiro.split("-")[0].split("_")[0]
+    return _PREFIXOS_IDIOMA.get(prefixo, primeiro)
+
+
+def _extrair_texto_candidato(data: dict[str, Any]) -> str:
+    """Extrai somente os trechos de texto da resposta JSON do Gemini."""
+    candidates = data.get("candidates") or []
+    if not candidates:
+        return ""
+    parts = candidates[0].get("content", {}).get("parts") or []
+    return "".join(
+        part.get("text", "")
+        for part in parts
+        if isinstance(part, dict) and not part.get("thought") and part.get("text")
+    )
 
 
 def _instrucao_idioma(codigo: str) -> str:
     nome = IDIOMAS_NOMES.get(codigo, codigo)
+    if codigo == "pt-BR":
+        return f"Idioma obrigatório da resposta: {nome} ({codigo})."
     return (
         f"Idioma obrigatório da resposta: {nome} ({codigo}). "
-        "Responda inteiramente nesse idioma, MAS preserve exatamente os nomes próprios de "
-        "patrimônios locais, atrativos históricos/naturais e pratos típicos regionais."
+        "Responda 100% nesse idioma, traduzindo TODOS os títulos, cabeçalhos e rótulos de turnos "
+        "(por exemplo: Morning/Afternoon/Evening em inglês, Mañana/Tarde/Noche em espanhol, "
+        "Matin/Après-midi/Soir em francês; nunca deixe 'Manhã', 'Tarde' ou 'Noite' em português), "
+        "MAS preserve exatamente os nomes próprios de patrimônios locais, "
+        "atrativos históricos/naturais e pratos típicos regionais."
     )
 
 
@@ -131,10 +160,13 @@ async def gerar_guia_ia_stream_async(
     gas = gastronomia or []
     codigo_idioma = normalizar_idioma(idioma)
 
-    # Se houver chave Gemini, tentamos a API com streaming
+    # Se houver chave Gemini, tentamos a API com streaming SSE
     if settings.GEMINI_API_KEY:
         try:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.GEMINI_MODEL}:streamGenerateContent?key={settings.GEMINI_API_KEY}"
+            url = (
+                f"https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{settings.GEMINI_MODEL}:streamGenerateContent?alt=sse&key={settings.GEMINI_API_KEY}"
+            )
             prompt_usuario = (
                 f"{_instrucao_idioma(codigo_idioma)}\n"
                 f"Destino: {destino}\nDias: {dias_estadia}\nPerfil: {estilo_viagem}\n"
@@ -143,17 +175,33 @@ async def gerar_guia_ia_stream_async(
             )
             payload = {
                 "contents": [{"parts": [{"text": f"{SYSTEM_PROMPT}\n\n{prompt_usuario}"}]}],
-                "generationConfig": {"temperature": 0.4, "maxOutputTokens": 450},
+                "generationConfig": {"temperature": 0.4, "maxOutputTokens": 600},
             }
-            async with httpx.AsyncClient(timeout=10.0) as client:
+            async with httpx.AsyncClient(timeout=15.0) as client:
                 async with client.stream("POST", url, json=payload) as response:
                     if response.status_code == 200:
+                        emitiu_texto = False
                         async for linha in response.aiter_lines():
-                            if linha:
-                                yield linha
-                        return
-        except Exception:
-            pass
+                            linha_limpa = linha.strip()
+                            if not linha_limpa.startswith("data:"):
+                                continue
+                            payload_str = linha_limpa[5:].strip()
+                            if not payload_str or payload_str == "[DONE]":
+                                continue
+                            try:
+                                chunk_json = json.loads(payload_str)
+                            except json.JSONDecodeError:
+                                continue
+                            texto_chunk = _extrair_texto_candidato(chunk_json)
+                            if texto_chunk:
+                                emitiu_texto = True
+                                yield texto_chunk
+                        if emitiu_texto:
+                            return
+                    else:
+                        logger.warning("Gemini stream retornou status %s", response.status_code)
+        except Exception as exc:
+            logger.warning("Falha no stream Gemini (%s); ativando fallback determinístico.", exc)
 
     # Fallback ultra-rápido transmitindo em chunks progressivos via SSE
     paragrafos = _montar_guia_deterministico(
@@ -269,13 +317,7 @@ async def conversar_guia_ia_async(
                 response = await client.post(url, json=payload)
                 if response.status_code == 200:
                     data = response.json()
-                    texto_ia = (
-                        data.get("candidates", [{}])[0]
-                        .get("content", {})
-                        .get("parts", [{}])[0]
-                        .get("text", "")
-                        .strip()
-                    )
+                    texto_ia = _extrair_texto_candidato(data).strip()
                     if texto_ia:
                         diag = {
                             "modelo": settings.GEMINI_MODEL,
