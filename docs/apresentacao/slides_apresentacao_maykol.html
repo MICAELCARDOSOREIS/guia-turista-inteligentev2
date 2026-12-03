@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Guia do Turista Inteligente v2 — Apresentação</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --navy: #133b55;
+      --navy-dark: #0c2739;
+      --white: #ffffff;
+      --gray-bg: #eef1f4;
+      --gray-tile: #e4e9ef;
+      --text: #0f172a;
+      --muted: #475569;
+      --line: #cbd5e1;
+      --font: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, "Cascadia Code", monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #d6dde5;
+      color: var(--text);
+      font-family: var(--font);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .top-progress {
+      height: 3px;
+      background: #c5ced8;
+      width: 100%;
+    }
+    .top-progress-fill {
+      height: 100%;
+      background: var(--navy);
+      transition: width 0.25s ease;
+    }
+
+    main.stage {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 22px 36px;
+      position: relative;
+    }
+
+    section.slide {
+      display: none;
+      width: 100%;
+      max-width: 1140px;
+      aspect-ratio: 16 / 9;
+      background: var(--white);
+      box-shadow: 0 28px 64px rgba(15, 35, 52, 0.18);
+      position: relative;
+      overflow: hidden;
+      animation: fadeIn 0.2s ease;
+    }
+    section.slide.active { display: flex; }
+
+    .slide-num {
+      position: absolute;
+      bottom: 18px;
+      right: 24px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      color: var(--muted);
+      opacity: 0.65;
+      z-index: 5;
+      pointer-events: none;
+    }
+    .slide-navy .slide-num { color: rgba(255, 255, 255, 0.45); }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Typography */
+    .h-section {
+      font-size: clamp(26px, 2.8vw, 36px);
+      font-weight: 800;
+      line-height: 1.1;
+      color: var(--text);
+      letter-spacing: -0.025em;
+    }
+    .h-sub {
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+    .eyebrow {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--navy);
+      margin-bottom: 10px;
+    }
+    .rule {
+      width: 44px;
+      height: 3px;
+      background: var(--navy);
+      margin: 14px 0 18px;
+    }
+    .body-txt {
+      font-size: 14px;
+      line-height: 1.62;
+      color: var(--muted);
+    }
+    .body-txt strong { color: var(--text); font-weight: 700; }
+    code {
+      font-family: var(--mono);
+      font-size: 12px;
+      background: var(--gray-bg);
+      color: var(--navy);
+      padding: 2px 6px;
+    }
+
+    /* Full Navy Cover & End */
+    .slide-navy {
+      background: var(--navy);
+      color: var(--white);
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 56px;
+    }
+    .slide-navy .cover-tag {
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.65);
+      margin-bottom: 18px;
+    }
+    .slide-navy .cover-title {
+      font-size: clamp(32px, 3.8vw, 48px);
+      font-weight: 800;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      line-height: 1.18;
+      max-width: 840px;
+    }
+    .slide-navy .cover-line {
+      width: 68px;
+      height: 2px;
+      background: rgba(255, 255, 255, 0.55);
+      margin: 24px 0;
+    }
+    .slide-navy .cover-sub {
+      font-size: 15.5px;
+      color: rgba(255, 255, 255, 0.85);
+      letter-spacing: 0.02em;
+    }
+    .slide-navy .cover-meta {
+      margin-top: 28px;
+      display: flex;
+      gap: 24px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.65);
+    }
+
+    /* Common Panels */
+    .navy-panel {
+      background: var(--navy);
+      color: var(--white);
+      padding: 36px 40px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .navy-panel h3 {
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      line-height: 1.25;
+    }
+    .navy-panel p, .navy-panel li {
+      font-size: 13.5px;
+      line-height: 1.62;
+      color: rgba(255, 255, 255, 0.86);
+    }
+    .navy-panel ul { padding-left: 16px; display: flex; flex-direction: column; gap: 8px; }
+    .navy-panel code { background: rgba(255, 255, 255, 0.14); color: #fff; }
+
+    .gray-panel {
+      background: var(--gray-bg);
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .white-panel {
+      background: var(--white);
+      padding: 44px 48px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    /* Slide-specific layouts */
+    .layout-split-hero {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 42% 58%;
+    }
+    .hero-visual {
+      background: var(--gray-bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 32px;
+    }
+    .hero-visual .navy-box {
+      background: var(--navy);
+      color: var(--white);
+      width: 72%;
+      height: 74%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 28px;
+    }
+    .hero-visual .navy-box .big {
+      font-size: 44px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+    }
+    .hero-visual .navy-box .small {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      opacity: 0.78;
+      margin-top: 10px;
+    }
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 24px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+    }
+    .kpi-strip .k-num { font-size: 22px; font-weight: 800; color: var(--navy); }
+    .kpi-strip .k-lbl { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    .layout-mosaic {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 38% 62%;
+    }
+    .mosaic-grid {
+      padding: 36px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      gap: 14px;
+    }
+    .tile-gray {
+      background: var(--gray-bg);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .tile-navy {
+      background: var(--navy);
+      color: var(--white);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .tile-navy .t-title { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
+    .tile-navy .t-desc { font-size: 13px; color: rgba(255, 255, 255, 0.84); line-height: 1.55; }
+    .tile-gray .t-title { font-size: 17.5px; font-weight: 700; color: var(--navy); margin-bottom: 6px; }
+    .tile-gray .t-desc { font-size: 13px; color: var(--muted); line-height: 1.55; }
+
+    .layout-project {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 38% 40% 22%;
+    }
+    .feature-list { display: flex; flex-direction: column; gap: 18px; margin-top: 10px; }
+    .feature-item { display: flex; gap: 14px; align-items: flex-start; }
+    .feature-icon {
+      width: 36px; height: 36px;
+      background: var(--navy); color: var(--white);
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .feature-icon svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; }
+
+    .layout-business {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 28% 72%;
+    }
+    .business-right {
+      display: grid;
+      grid-template-rows: 32% 68%;
+    }
+    .business-cols {
+      padding: 36px 44px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 32px;
+      align-content: center;
+    }
+
+    .layout-value {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 42% 58%;
+    }
+    .value-left {
+      padding: 32px 24px 32px 36px;
+      display: grid;
+      grid-template-rows: 1fr 1fr;
+      gap: 14px;
+    }
+    .value-right {
+      padding: 32px 36px 32px 0;
+      display: flex;
+      align-items: center;
+    }
+
+    .layout-break {
+      width: 100%;
+      padding: 32px;
+      display: grid;
+      grid-template-columns: 44% 56%;
+      gap: 16px;
+    }
+    .break-right {
+      display: grid;
+      grid-template-rows: 1fr auto;
+      gap: 16px;
+    }
+
+    .layout-timeline {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 32% 68%;
+    }
+    .timeline-rows {
+      padding: 36px 44px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 16px;
+    }
+    .timeline-item {
+      background: var(--gray-bg);
+      padding: 18px 24px;
+      border-left: 4px solid var(--navy);
+    }
+
+    .layout-3col {
+      width: 100%;
+      padding: 46px 52px;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .cols-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 28px;
+      margin-top: 26px;
+    }
+    .col-card {
+      border-top: 3px solid var(--navy);
+      padding-top: 18px;
+    }
+    .col-num {
+      font-family: var(--mono);
+      font-size: 28px;
+      font-weight: 800;
+      color: var(--navy);
+      margin-bottom: 6px;
+    }
+
+    .layout-quote {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 18% 40% 42%;
+    }
+
+    .layout-portfolio {
+      width: 100%;
+      padding: 40px 48px;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .port-header {
+      display: grid;
+      grid-template-columns: 32% 68%;
+      gap: 24px;
+      align-items: start;
+    }
+    .port-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      height: 60%;
+    }
+
+    /* Overview Grid Modal (G) */
+    .overview-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.88);
+      z-index: 50;
+      padding: 32px;
+      overflow-y: auto;
+    }
+    .overview-modal.open { display: block; }
+    .overview-grid {
+      max-width: 1080px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+    .ov-card {
+      background: var(--white);
+      padding: 16px;
+      cursor: pointer;
+      border: 2px solid transparent;
+    }
+    .ov-card.current { border-color: #38bdf8; }
+    .ov-card:hover { transform: translateY(-2px); }
+    .ov-num { font-family: var(--mono); font-size: 11px; color: var(--navy); font-weight: 700; }
+    .ov-title { font-size: 14px; font-weight: 700; margin-top: 6px; color: var(--text); }
+
+    /* Notes & Footer Controls */
+    .notes-drawer {
+      display: none;
+      background: var(--navy-dark);
+      color: #e2e8f0;
+      padding: 12px 36px;
+      font-size: 13.5px;
+      line-height: 1.5;
+      border-top: 2px solid var(--white);
+    }
+    .notes-drawer.open { display: block; }
+    .notes-drawer strong { color: #7dd3fc; }
+
+    footer.controls {
+      height: 48px;
+      background: var(--white);
+      border-top: 1px solid var(--line);
+      padding: 0 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .btn-group { display: flex; gap: 8px; align-items: center; }
+    button {
+      background: var(--gray-bg);
+      color: var(--text);
+      border: 1px solid var(--line);
+      padding: 5px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: var(--font);
+    }
+    button:hover { background: var(--navy); color: var(--white); border-color: var(--navy); }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* Print / Save as PDF */
+    @media print {
+      @page { size: landscape; margin: 0; }
+      body { background: #fff; height: auto; overflow: visible; }
+      .top-progress, footer.controls, .notes-drawer, .overview-modal { display: none !important; }
+      main.stage { display: block; padding: 0; }
+      section.slide {
+        display: flex !important;
+        box-shadow: none;
+        max-width: none;
+        width: 100vw;
+        height: 100vh;
+        page-break-after: always;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="top-progress"><div class="top-progress-fill" id="progress"></div></div>
+
+  <main class="stage">
+
+    <!-- SLIDE 1: COVER -->
+    <section class="slide slide-navy active" data-title="Capa" data-note="Professor Maykol, vou apresentar o Guia do Turista Inteligente v2. Saímos do monólito síncrono em Flask da Unidade I para uma arquitetura desacoplada com FastAPI ASGI, React 19, SQLAlchemy + Alembic, EDA no n8n Cloud e 90 testes passando.">
+      <div class="cover-tag">Automação Web em Python · TADS</div>
+      <div class="cover-title">GUIA DO TURISTA INTELIGENTE V2</div>
+      <div class="cover-line"></div>
+      <div class="cover-sub">FastAPI ASGI · EDA com n8n Cloud · Dados ANP · React 19 (Fluent 2 / WCAG 2.2 AA)</div>
+      <div class="cover-meta">
+        <span>Docente: Prof. Maykol Sampaio</span>
+        <span>·</span>
+        <span>90 Testes Automatizados</span>
+        <span>·</span>
+        <span>Produção Ativa</span>
+      </div>
+      <span class="slide-num">01 / 12</span>
+    </section>
+
+    <!-- SLIDE 2: NOSSA EVOLUÇÃO -->
+    <section class="slide layout-split-hero" data-title="Nossa Evolução" data-note="Na Unidade I tínhamos Flask WSGI bloqueando a thread por 3 a 4 segundos e sem suíte de testes. Na v2 evoluímos para FastAPI ASGI com Event Loop, Pydantic v2 em Rust, SQLAlchemy + Alembic, EDA no n8n e 90 testes automatizados.">
+      <div class="hero-visual">
+        <div class="navy-box">
+          <div class="big">V2.0</div>
+          <div class="small">Flask WSGI → FastAPI ASGI</div>
+        </div>
+      </div>
+      <div class="white-panel">
+        <div class="eyebrow">Arquitetura</div>
+        <div class="h-section">Nossa Evolução</div>
+        <div class="rule"></div>
+        <div class="h-sub">De monólito síncrono para microsserviço assíncrono</div>
+        <p class="body-txt" style="margin-top:6px;">
+          Na Unidade I, o servidor Flask WSGI retinha a thread em cada chamada externa (~3–4 s).
+          Na <strong>v2</strong>, o backend opera em <strong>FastAPI ASGI</strong> com pool HTTPX persistente,
+          duplo <code>asyncio.gather()</code>, contratos <strong>Pydantic v2</strong>,
+          banco <strong>SQLAlchemy + Alembic</strong> e orquestração em nuvem via <strong>n8n</strong>.
+        </p>
+        <div class="kpi-strip">
+          <div><div class="k-num">&lt; 800 ms</div><div class="k-lbl">Latência <code>/planejar</code></div></div>
+          <div><div class="k-num">90</div><div class="k-lbl">Testes aprovados</div></div>
+          <div><div class="k-num">4 fluxos</div><div class="k-lbl">n8n Cloud ativo</div></div>
+        </div>
+      </div>
+      <span class="slide-num">02 / 12</span>
+    </section>
+
+    <!-- SLIDE 3: FRONTEND & UX -->
+    <section class="slide layout-mosaic" data-title="Frontend & UX" data-note="No frontend em React 19, aplicamos Microsoft Fluent 2 Web com acessibilidade WCAG 2.2 AA. Em geolocation.js, a fórmula de Haversine roda no navegador em menos de 1 ms para sugerir destinos próximos e alertar trajetos acima de 400 km.">
+      <div class="white-panel">
+        <div class="eyebrow">Cliente SPA</div>
+        <div class="h-section">Frontend<br/>&amp; UX</div>
+        <div class="rule"></div>
+        <div class="h-sub">React 19 + Vite · Fluent 2 Web</div>
+        <p class="body-txt">
+          Interface responsiva com tema claro/escuro dinâmico (<code>data-theme</code>),
+          acessibilidade <strong>WCAG 2.2 AA</strong> e detecção automática de rede offline (<code>useNetworkStatus</code>).
+        </p>
+      </div>
+      <div class="mosaic-grid">
+        <div class="tile-gray">
+          <div class="t-title">Haversine (&lt; 1 ms)</div>
+          <div class="t-desc">Cálculo esférico (R = 6.371 km) direto no navegador, sem onerar o servidor. Alerta rotas &gt; 400 km.</div>
+        </div>
+        <div class="tile-navy">
+          <div class="t-title">WCAG 2.2 AA</div>
+          <div class="t-desc">Tokens Fluent 2 Web, contraste validado e suíte <code>AccessibilityFluent.test.jsx</code>.</div>
+        </div>
+        <div class="tile-navy">
+          <div class="t-title">Sessão Híbrida</div>
+          <div class="t-desc">Modo Visitante (TTL 2h) preserva o login Google em <code>guia_turista_saved_google_user</code>.</div>
+        </div>
+        <div class="tile-gray">
+          <div class="t-title">13 Testes Vitest</div>
+          <div class="t-desc">Cobertura em 5 arquivos: config, Haversine, formulário, mapa Leaflet e acessibilidade.</div>
+        </div>
+      </div>
+      <span class="slide-num">03 / 12</span>
+    </section>
+
+    <!-- SLIDE 4: MAPA & INTERAÇÃO -->
+    <section class="slide layout-project" data-title="Mapa & Interação" data-note="No mapa Leaflet (MapaRota.jsx), exibimos o traçado OSRM e marcadores de postos. Ao clicar em um posto, abre o pop-up regulatório da ANP com CNPJ, razão social, combustíveis e rank. Também temos Chat IA multilíngue e despacho WhatsApp/E-mail.">
+      <div class="white-panel" style="padding: 40px 32px;">
+        <div class="eyebrow">Experiência</div>
+        <div class="h-section">Mapa &amp;<br/>Interação</div>
+        <div class="rule"></div>
+        <div class="feature-list">
+          <div class="feature-item">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24"><path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg>
+            </div>
+            <div><div class="h-sub" style="font-size:14px;">Pop-up ANP por Clique</div><p class="body-txt" style="font-size:12.5px;">CNPJ, razão social, combustíveis e rank regulatório direto no Leaflet.</p></div>
+          </div>
+          <div class="feature-item">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24"><path d="M21 15a4 4 0 0 1-4 4H7l-4 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/></svg>
+            </div>
+            <div><div class="h-sub" style="font-size:14px;">Chat IA Multilíngue</div><p class="body-txt" style="font-size:12.5px;">Header <code>Accept-Language</code>, ritmo, acompanhantes e gastronomia.</p></div>
+          </div>
+          <div class="feature-item">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            </div>
+            <div><div class="h-sub" style="font-size:14px;">GPX 1.1 &amp; Despacho</div><p class="body-txt" style="font-size:12.5px;">Exportação XML oficial e envio assíncrono para WhatsApp / E-mail.</p></div>
+          </div>
+        </div>
+      </div>
+      <div class="navy-panel">
+        <h3>Demo na SPA (:5173)</h3>
+        <ul>
+          <li>Alternar tema Claro / Escuro no cabeçalho.</li>
+          <li>Clicar em GPS Proximidade (Haversine).</li>
+          <li>Planejar rota e <strong>clicar no posto ANP</strong> no mapa.</li>
+          <li>Abrir painel de Altimetria e simular Rateio 1x–8x.</li>
+          <li>Testar Chat multilíngue e baixar arquivo <code>.gpx</code>.</li>
+        </ul>
+      </div>
+      <div class="gray-panel" style="align-items:center; text-align:center;">
+        <div style="font-size:32px; font-weight:800; color:var(--navy);">:5173</div>
+        <p class="body-txt" style="font-size:12px; margin-top:6px;">SPA React 19<br/>HUD Flutuante</p>
+      </div>
+      <span class="slide-num">04 / 12</span>
+    </section>
+
+    <!-- SLIDE 5: BACKEND ASGI -->
+    <section class="slide layout-business" data-title="Backend ASGI" data-note="No backend FastAPI ASGI (main.py), o lifespan mantém um pool único de httpx.AsyncClient. Em /planejar, o duplo asyncio.gather() executa geocodificação e clima/OSRM em paralelo, entregando em menos de 800 ms. Pydantic v2 barra UF inválida com HTTP 422.">
+      <div class="gray-panel" style="align-items:center; text-align:center;">
+        <div style="font-size:32px; font-weight:800; color:var(--navy);">&lt; 800 ms</div>
+        <p class="body-txt" style="font-size:13px; margin-top:8px;">Header auditável<br/><code>X-Process-Time</code></p>
+        <div style="width:32px; height:2px; background:var(--line); margin:18px 0;"></div>
+        <div style="font-size:20px; font-weight:800; color:var(--navy);">HTTP 422</div>
+        <p class="body-txt" style="font-size:12px; margin-top:4px;">Validação na borda</p>
+      </div>
+      <div class="business-right">
+        <div class="navy-panel" style="padding: 24px 44px;">
+          <h3 style="margin-bottom:4px; font-size:26px;">Backend FastAPI ASGI</h3>
+          <p>Pool HTTPX no <code>lifespan</code> · Duplo <code>asyncio.gather()</code> · Pydantic v2 + SQLAlchemy</p>
+        </div>
+        <div class="business-cols">
+          <div>
+            <div class="h-sub">Concorrência Paralela</div>
+            <p class="body-txt">
+              <strong>Estágio 1:</strong> Geocodificação de origem e destino simultânea.<br/>
+              <strong>Estágio 2:</strong> Clima (Open-Meteo) e rota (OSRM) em paralelo via <code>app.state.http_client</code>.
+            </p>
+          </div>
+          <div>
+            <div class="h-sub">Contratos &amp; Persistência</div>
+            <p class="body-txt">
+              <code>schemas/roteiros.py</code> usa <strong>Pydantic v2</strong> (Rust) com <code>@field_validator</code> e <code>from_attributes</code>,
+              rejeitando UF inválida (<code>"XX"</code>) com <strong>HTTP 422</strong>. Banco gerido com <strong>SQLAlchemy + Alembic</strong>.
+            </p>
+          </div>
+        </div>
+      </div>
+      <span class="slide-num">05 / 12</span>
+    </section>
+
+    <!-- SLIDE 6: DADOS, ANP & ALTIMETRIA -->
+    <section class="slide layout-value" data-title="ANP & Altimetria" data-note="Na camada de dados e engenharia energética, dimensionamos paradas aos 82% de autonomia mantendo 18% de margem de reserva, aplicamos ranqueamento ANP e penalização de até +25% no consumo em serras via Open-Elevation, com rateio para 1 a 8 passageiros.">
+      <div class="value-left">
+        <div class="tile-gray">
+          <div class="t-title">82% / 18% Reserva</div>
+          <div class="t-desc"><code>postos_service.py</code> projeta abastecimento ou recarga aos 82% de autonomia com dados ANP (CNPJ, combustíveis, rank).</div>
+        </div>
+        <div class="tile-gray">
+          <div class="t-title">+25% em Aclive</div>
+          <div class="t-desc"><code>altimetria_service.py</code> consulta Open-Elevation e penaliza o consumo conforme o desnível de serra.</div>
+        </div>
+      </div>
+      <div class="value-right">
+        <div class="navy-panel" style="width:100%; height:100%; padding:42px;">
+          <h3>Engenharia de Dados,<br/>Custos &amp; IA</h3>
+          <div class="rule" style="background:rgba(255,255,255,0.45);"></div>
+          <p>
+            <code>custos_service.py</code> combina o consumo ajustado pelo relevo com tarifas regionais de pedágio por UF (<code>catalogo.py</code>) e calcula o rateio para <strong>1 a 8 passageiros</strong>.
+          </p>
+          <p style="margin-top:14px;">
+            <code>gemini_service.py</code> suporta múltiplos idiomas via <code>Accept-Language</code> e garante <strong>fallback determinístico</strong> caso a API esteja indisponível.
+          </p>
+        </div>
+      </div>
+      <span class="slide-num">06 / 12</span>
+    </section>
+
+    <!-- SLIDE 7: EDA & N8N CLOUD -->
+    <section class="slide layout-break" data-title="EDA & n8n Cloud" data-note="Na Arquitetura Orientada a Eventos, o FastAPI responde rápido e despacha via BackgroundTasks para o workflow ativo MEmQAS8Qq4C73uRA em n8n.usemicael.online, cobrindo novo ponto com Gemini 2.5 Flash, DLQ no Telegram, ChatOps e despacho multicanal.">
+      <div class="tile-gray" style="padding:36px; justify-content:space-between;">
+        <div>
+          <div class="eyebrow">Eventos Assíncronos</div>
+          <div class="h-section" style="font-size:28px;">EDA &amp;<br/>n8n Cloud</div>
+          <div class="rule"></div>
+          <p class="body-txt"><code>BackgroundTasks</code> desacopla a resposta HTTP do processamento assíncrono em <code>n8n.usemicael.online</code>.</p>
+        </div>
+        <div>
+          <div class="h-sub">1. Turismo Novo Ponto</div>
+          <p class="body-txt" style="font-size:13px;">Webhook → Open-Meteo → nó <code>IF</code> (&ge; 32°C ou chuva) → <strong>Gemini 2.5 Flash</strong>.</p>
+        </div>
+      </div>
+      <div class="break-right">
+        <div class="tile-gray" style="padding:32px; justify-content:space-around;">
+          <div>
+            <div class="h-sub">2. DLQ → Telegram (<code>POST /api/v1/suporte/dlq</code>)</div>
+            <p class="body-txt" style="font-size:13px;">Retorna <code>202</code> + <code>trace_id</code> e envia alerta Markdown imediato para o Chat ID <code>8419735727</code>.</p>
+          </div>
+          <div style="margin-top:14px;">
+            <div class="h-sub">3. ChatOps Telegram &amp; 4. Despacho Multicanal</div>
+            <p class="body-txt" style="font-size:13px;">Comandos <code>/status</code>, <code>/uptime</code>, <code>/telemetria</code>, <code>/testardlq</code> (<code>X-Support-Key</code>) + roteamento WhatsApp/E-mail.</p>
+          </div>
+        </div>
+        <div class="navy-panel" style="padding:22px 28px; text-align:center;">
+          <div style="font-family:var(--mono); font-size:16px; font-weight:700; letter-spacing:0.08em;">WORKFLOW ATIVO · MEmQAS8Qq4C73uRA</div>
+        </div>
+      </div>
+      <span class="slide-num">07 / 12</span>
+    </section>
+
+    <!-- SLIDE 8: RESILIÊNCIA & STREAMING -->
+    <section class="slide layout-timeline" data-title="Resiliência & SSE" data-note="Para streaming e resiliência, usamos SSE em /stream-guia com primeiro chunk em menos de 300 ms, Lock HTTP 409 contra cliques duplos, cancelamento ativo HTTP 499 e Circuit Breakers de 3 estados.">
+      <div class="navy-panel" style="padding:40px 32px;">
+        <h3>Streaming &amp;<br/>Resiliência</h3>
+        <div class="rule" style="background:rgba(255,255,255,0.45);"></div>
+        <p>Proteção contra cliques duplos, desconexão prematura e queda de APIs externas.</p>
+      </div>
+      <div class="timeline-rows">
+        <div class="timeline-item">
+          <div class="h-sub">Streaming SSE (<code>/stream-guia</code>) &amp; GPX 1.1</div>
+          <p class="body-txt"><code>StreamingResponse</code> (<code>text/event-stream</code>) entrega chunks em <strong>&lt; 300 ms</strong>. Exportação XML padrão <code>topografix.com/GPX/1/1</code>.</p>
+        </div>
+        <div class="timeline-item">
+          <div class="h-sub">Lock HTTP 409 &amp; Cancelamento HTTP 499</div>
+          <p class="body-txt"><code>asyncio.Lock</code> em <code>REQUISICOES_ATIVAS</code> barra cliques duplos; <code>request.is_disconnected()</code> aborta se o cliente sair.</p>
+        </div>
+        <div class="timeline-item">
+          <div class="h-sub">Circuit Breakers (<code>circuit_breaker.py</code>)</div>
+          <p class="body-txt">Estados <code>CLOSED</code> → <code>OPEN</code> (após 3 falhas) → <code>HALF_OPEN</code>, acionando contingência em &lt; 1 ms.</p>
+        </div>
+      </div>
+      <span class="slide-num">08 / 12</span>
+    </section>
+
+    <!-- SLIDE 9: OBSERVABILIDADE & QA -->
+    <section class="slide layout-3col" data-title="Observabilidade & QA" data-note="Na observabilidade temos /healthz, /readyz e /metrics no padrão Prometheus. E toda a arquitetura é validada por 90 testes automatizados: 77 no pytest e 13 no vitest, todos passando.">
+      <div style="display:flex; justify-content:space-between; align-items:flex-end;">
+        <div>
+          <div class="eyebrow">Qualidade &amp; Telemetria</div>
+          <div class="h-section">Observabilidade &amp; QA</div>
+          <div class="rule" style="margin-bottom:0;"></div>
+        </div>
+        <span class="body-txt"><strong>100% de aprovação</strong> nas suítes automatizadas</span>
+      </div>
+      <div class="cols-3">
+        <div class="col-card">
+          <div class="col-num">/metrics</div>
+          <div class="h-sub">Prometheus &amp; Probes</div>
+          <p class="body-txt">
+            <code>/healthz</code> (liveness), <code>/readyz</code> (Circuit Breakers) e <code>/metrics</code> expondo contadores e latência.
+          </p>
+        </div>
+        <div class="col-card">
+          <div class="col-num">77</div>
+          <div class="h-sub">Testes Pytest (Backend)</div>
+          <p class="body-txt">
+            Schemas Pydantic, ORM/Alembic (<code>test_db.py</code>), <code>N8NService</code>, postos ANP, DLQ/ChatOps, SSE/GPX e i18n.
+          </p>
+        </div>
+        <div class="col-card">
+          <div class="col-num">13</div>
+          <div class="h-sub">Testes Vitest (Frontend)</div>
+          <p class="body-txt">
+            5 suítes cobrindo configuração, cálculo Haversine, formulário, marcadores Leaflet e acessibilidade WCAG 2.2 / Fluent 2.
+          </p>
+        </div>
+      </div>
+      <span class="slide-num">09 / 12</span>
+    </section>
+
+    <!-- SLIDE 10: DEMO AO VIVO -->
+    <section class="slide layout-quote" data-title="Demo Ao Vivo" data-note="Na demonstração ao vivo mostramos a SPA em :5173, o Swagger em :8001/docs com HTTP 422 e 200, o n8n executando e alertando no Telegram, /metrics e as duas suítes de testes rodando no terminal.">
+      <div class="gray-panel" style="align-items:center; text-align:center;">
+        <div style="font-family:var(--mono); font-size:12px; font-weight:700; color:var(--navy); letter-spacing:0.12em;">ROTEIRO<br/>AO VIVO</div>
+      </div>
+      <div class="white-panel" style="padding:36px;">
+        <div class="h-section" style="font-size:26px;">Sequência<br/>da Demo</div>
+        <div class="rule"></div>
+        <p class="body-txt" style="line-height:1.9;">
+          <strong>1.</strong> SPA <code>:5173</code> (Leaflet ANP, Altimetria, GPX)<br/>
+          <strong>2.</strong> Swagger <code>:8001/docs</code> (422 + DLQ 202)<br/>
+          <strong>3.</strong> n8n Cloud + Alerta no Telegram<br/>
+          <strong>4.</strong> <code>:8001/metrics</code> + Terminal
+        </p>
+      </div>
+      <div class="navy-panel">
+        <h3>Comandos de Verificação</h3>
+        <p style="font-family:var(--mono); font-size:11.5px; background:rgba(0,0,0,0.28); padding:14px; margin-top:8px; line-height:1.65;">
+          cd backend &amp;&amp; PYTHONPATH=. .venv/bin/pytest tests/ -v<br/>
+          <span style="opacity:0.7;"># 77 passed</span><br/><br/>
+          cd ../frontend &amp;&amp; npm test -- --run<br/>
+          <span style="opacity:0.7;"># 13 passed (5 files)</span>
+        </p>
+      </div>
+      <span class="slide-num">10 / 12</span>
+    </section>
+
+    <!-- SLIDE 11: ARGUIÇÃO -->
+    <section class="slide layout-portfolio" data-title="Arguição Técnica" data-note="Para fechar, os 4 pontos principais de arguição: ASGI libera o event loop com asyncio.gather, BackgroundTasks desacopla webhooks do n8n, SSE é ideal para streaming unidirecional de IA e os testes usam mocks e SQLite isolado.">
+      <div class="port-header">
+        <div>
+          <div class="eyebrow">Defesa Técnica</div>
+          <div class="h-section" style="font-size:28px;">Pontos de Arguição</div>
+        </div>
+        <p class="body-txt">Respostas objetivas sobre as decisões arquiteturais do Guia do Turista Inteligente v2.</p>
+      </div>
+      <div class="port-grid">
+        <div class="tile-gray">
+          <div class="t-title">WSGI vs ASGI</div>
+          <div class="t-desc">Flask bloqueia a thread em I/O externo; FastAPI libera o event loop com <code>async/await</code> e <code>asyncio.gather()</code>.</div>
+        </div>
+        <div class="tile-gray">
+          <div class="t-title">BackgroundTasks</div>
+          <div class="t-desc">Desacopla a latência do n8n da resposta HTTP ao usuário (padrão fire-and-forget).</div>
+        </div>
+        <div class="tile-navy">
+          <div class="t-title">SSE vs WebSocket</div>
+          <div class="t-desc">Streaming de IA é unidirecional (servidor → cliente); SSE usa HTTP padrão com reconexão automática.</div>
+        </div>
+        <div class="tile-gray">
+          <div class="t-title">Testes Isolados</div>
+          <div class="t-desc">Mocks/fixtures + SQLite de teste (<code>test_db</code>) garantem 76 testes determinísticos sem depender de rede externa.</div>
+        </div>
+      </div>
+      <span class="slide-num">11 / 12</span>
+    </section>
+
+    <!-- SLIDE 12: END SLIDE -->
+    <section class="slide slide-navy" data-title="Obrigado" data-note="Muito obrigado, Professor Maykol! Estamos à disposição para perguntas e demonstração de qualquer ponto do código.">
+      <div class="cover-title">OBRIGADO</div>
+      <div class="cover-line"></div>
+      <div class="cover-sub">Perguntas &amp; Demonstração Ao Vivo · Guia do Turista Inteligente v2</div>
+      <div class="cover-meta">
+        <span>localhost:5173</span>
+        <span>·</span>
+        <span>localhost:8001/docs</span>
+        <span>·</span>
+        <span>n8n.usemicael.online</span>
+      </div>
+      <span class="slide-num">12 / 12</span>
+    </section>
+
+  </main>
+
+  <div class="notes-drawer" id="notes">
+    <strong>Fala sugerida:</strong> <span id="notes-text"></span>
+  </div>
+
+  <div class="overview-modal" id="overview">
+    <div class="overview-grid" id="overview-grid"></div>
+  </div>
+
+  <footer class="controls">
+    <div>Atalhos: <code>←</code> <code>→</code> navegar · <code>N</code> notas da fala · <code>G</code> visão geral · <code>F</code> tela cheia · <code>Ctrl+P</code> PDF</div>
+    <div class="btn-group">
+      <button id="toggle-overview" type="button">Visão Geral (G)</button>
+      <button id="toggle-notes" type="button">Notas (N)</button>
+      <button id="prev" type="button">← Anterior</button>
+      <span id="counter">1 / 12</span>
+      <button id="next" type="button">Próximo →</button>
+    </div>
+  </footer>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('section.slide'));
+    const counter = document.getElementById('counter');
+    const progress = document.getElementById('progress');
+    const notesBox = document.getElementById('notes');
+    const notesText = document.getElementById('notes-text');
+    const overview = document.getElementById('overview');
+    const overviewGrid = document.getElementById('overview-grid');
+    const prevBtn = document.getElementById('prev');
+    const nextBtn = document.getElementById('next');
+    let idx = 0;
+
+    function buildOverview() {
+      overviewGrid.innerHTML = '';
+      slides.forEach((s, i) => {
+        const card = document.createElement('div');
+        card.className = 'ov-card' + (i === idx ? ' current' : '');
+        card.innerHTML = `<div class="ov-num">${String(i + 1).padStart(2, '0')} / ${slides.length}</div><div class="ov-title">${s.dataset.title || 'Slide'}</div>`;
+        card.addEventListener('click', () => {
+          idx = i;
+          overview.classList.remove('open');
+          render();
+        });
+        overviewGrid.appendChild(card);
+      });
+    }
+
+    function render() {
+      slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+      counter.textContent = `${idx + 1} / ${slides.length}`;
+      progress.style.width = `${((idx + 1) / slides.length) * 100}%`;
+      notesText.textContent = slides[idx].dataset.note || '';
+      prevBtn.disabled = idx === 0;
+      nextBtn.disabled = idx === slides.length - 1;
+      if (overview.classList.contains('open')) buildOverview();
+    }
+
+    function go(delta) {
+      const next = Math.max(0, Math.min(slides.length - 1, idx + delta));
+      if (next !== idx) { idx = next; render(); }
+    }
+
+    prevBtn.addEventListener('click', () => go(-1));
+    nextBtn.addEventListener('click', () => go(1));
+    document.getElementById('toggle-notes').addEventListener('click', () => notesBox.classList.toggle('open'));
+    document.getElementById('toggle-overview').addEventListener('click', () => {
+      overview.classList.toggle('open');
+      if (overview.classList.contains('open')) buildOverview();
+    });
+    overview.addEventListener('click', (e) => { if (e.target === overview) overview.classList.remove('open'); });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { overview.classList.remove('open'); return; }
+      if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); go(1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
+      else if (e.key.toLowerCase() === 'n') { notesBox.classList.toggle('open'); }
+      else if (e.key.toLowerCase() === 'g') {
+        overview.classList.toggle('open');
+        if (overview.classList.contains('open')) buildOverview();
+      }
+      else if (e.key.toLowerCase() === 'f') {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+        else document.exitFullscreen().catch(() => {});
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>
