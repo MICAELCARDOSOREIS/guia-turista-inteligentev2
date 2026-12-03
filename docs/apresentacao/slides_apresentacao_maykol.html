@@ -466,6 +466,63 @@
     }
     .notes-drawer.open { display: block; }
     .notes-drawer strong { color: #7dd3fc; }
+    .evid-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-top: 16px;
+    }
+    .evid-card {
+      background: #ffffff;
+      border: 1px solid var(--line);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .evid-card img {
+      width: 100%;
+      height: 190px;
+      object-fit: cover;
+      object-position: top;
+      border: 1px solid var(--line);
+    }
+    .evid-cap {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--navy);
+      line-height: 1.35;
+    }
+    .rubric-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      margin-top: 10px;
+    }
+    .rubric-table th, .rubric-table td {
+      border: 1px solid var(--line);
+      padding: 7px 10px;
+      text-align: left;
+    }
+    .rubric-table th {
+      background: var(--navy);
+      color: #ffffff;
+      font-weight: 700;
+    }
+    .rubric-table tr:nth-child(even) td { background: var(--gray-bg); }
+    .team-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .team-card {
+      background: var(--gray-bg);
+      border-top: 3px solid var(--navy);
+      padding: 12px 14px;
+    }
+    .team-card h4 { font-size: 14px; color: var(--navy); margin-bottom: 4px; }
+    .team-card p { font-size: 12px; color: var(--muted); line-height: 1.45; }
 
     footer.controls {
       height: 48px;
@@ -529,7 +586,7 @@
         <span>·</span>
         <span>Produção Ativa</span>
       </div>
-      <span class="slide-num">01 / 12</span>
+      <span class="slide-num">01 / 14</span>
     </section>
 
     <!-- SLIDE 2: NOSSA EVOLUÇÃO -->
@@ -557,7 +614,7 @@
           <div><div class="k-num">4 fluxos</div><div class="k-lbl">n8n Cloud ativo</div></div>
         </div>
       </div>
-      <span class="slide-num">02 / 12</span>
+      <span class="slide-num">02 / 14</span>
     </section>
 
     <!-- SLIDE 3: FRONTEND & UX -->
@@ -590,7 +647,7 @@
           <div class="t-desc">Cobertura em 5 arquivos: config, Haversine, formulário, mapa Leaflet e acessibilidade.</div>
         </div>
       </div>
-      <span class="slide-num">03 / 12</span>
+      <span class="slide-num">03 / 14</span>
     </section>
 
     <!-- SLIDE 4: MAPA & INTERAÇÃO -->
@@ -634,7 +691,7 @@
         <div style="font-size:32px; font-weight:800; color:var(--navy);">:5173</div>
         <p class="body-txt" style="font-size:12px; margin-top:6px;">SPA React 19<br/>HUD Flutuante</p>
       </div>
-      <span class="slide-num">04 / 12</span>
+      <span class="slide-num">04 / 14</span>
     </section>
 
     <!-- SLIDE 5: BACKEND ASGI -->
@@ -668,7 +725,7 @@
           </div>
         </div>
       </div>
-      <span class="slide-num">05 / 12</span>
+      <span class="slide-num">05 / 14</span>
     </section>
 
     <!-- SLIDE 6: DADOS, ANP & ALTIMETRIA -->
@@ -695,7 +752,7 @@
           </p>
         </div>
       </div>
-      <span class="slide-num">06 / 12</span>
+      <span class="slide-num">06 / 14</span>
     </section>
 
     <!-- SLIDE 7: EDA & N8N CLOUD -->
@@ -727,7 +784,7 @@
           <div style="font-family:var(--mono); font-size:16px; font-weight:700; letter-spacing:0.08em;">WORKFLOW ATIVO · MEmQAS8Qq4C73uRA</div>
         </div>
       </div>
-      <span class="slide-num">07 / 12</span>
+      <span class="slide-num">07 / 14</span>
     </section>
 
     <!-- SLIDE 8: RESILIÊNCIA & STREAMING -->
@@ -751,7 +808,7 @@
           <p class="body-txt">Estados <code>CLOSED</code> → <code>OPEN</code> (após 3 falhas) → <code>HALF_OPEN</code>, acionando contingência em &lt; 1 ms.</p>
         </div>
       </div>
-      <span class="slide-num">08 / 12</span>
+      <span class="slide-num">08 / 14</span>
     </section>
 
     <!-- SLIDE 9: OBSERVABILIDADE & QA -->
@@ -787,7 +844,7 @@
           </p>
         </div>
       </div>
-      <span class="slide-num">09 / 12</span>
+      <span class="slide-num">09 / 14</span>
     </section>
 
     <!-- SLIDE 10: DEMO AO VIVO -->
@@ -814,10 +871,68 @@
           <span style="opacity:0.7;"># 13 passed (5 files)</span>
         </p>
       </div>
-      <span class="slide-num">10 / 12</span>
+      <span class="slide-num">10 / 14</span>
     </section>
 
-    <!-- SLIDE 11: ARGUIÇÃO -->
+    <!-- SLIDE 11: EVIDÊNCIAS VISUAIS -->
+    <section class="slide layout-3col" data-title="Evidências Visuais" data-note="Aqui estão as capturas reais da aplicação em 1440x900: o pop-up ANP por clique no Leaflet, o chat multilíngue com Gemini em en-US e os logs do FastAPI registrando BackgroundTasks 202 Accepted.">
+      <div style="display:flex; justify-content:space-between; align-items:flex-end;">
+        <div>
+          <div class="eyebrow">Seção 6 · Mídias de Comprovação</div>
+          <div class="h-section">Evidências Visuais Capturadas</div>
+          <div class="rule" style="margin-bottom:0;"></div>
+        </div>
+        <span class="body-txt">Diretório: <code>docs/evidencias/</code> (1440×900 PNG)</span>
+      </div>
+      <div class="evid-grid">
+        <div class="evid-card">
+          <img src="../evidencias/evidencia-04-mapa-postos-anp-clique.png" alt="Evidência 04 - Mapa Postos ANP" />
+          <div class="evid-cap">Evidência 04 · Pop-up ANP por clique no Leaflet (CNPJ, nota, autorização, combustíveis)</div>
+        </div>
+        <div class="evid-card">
+          <img src="../evidencias/evidencia-05-chat-gemini-multilingue.png" alt="Evidência 05 - Chat Gemini Multilíngue" />
+          <div class="evid-cap">Evidência 05 · Chat Gemini em en-US preservando Parque Nacional de Sete Cidades</div>
+        </div>
+        <div class="evid-card">
+          <img src="../evidencias/evidencia-07-terminal-fastapi-backgroundtasks.png" alt="Evidência 07 - Terminal FastAPI BackgroundTasks" />
+          <div class="evid-cap">Evidência 07 · Logs Uvicorn FastAPI com despacho BackgroundTasks (202 Accepted)</div>
+        </div>
+      </div>
+      <p class="body-txt" style="margin-top:12px; font-size:12.5px;">
+        <strong>Evidências externas (n8n Cloud / Telegram / E-mail-WhatsApp):</strong> <code>evidencia-01</code> (workflows ativos), <code>evidencia-02</code> (alerta DLQ), <code>evidencia-03</code> (ChatOps <code>/status</code>) e <code>evidencia-06</code> (entrega multicanal).
+      </p>
+      <span class="slide-num">11 / 14</span>
+    </section>
+
+    <!-- SLIDE 12: DIVISÃO DA EQUIPE & RUBRICA -->
+    <section class="slide layout-3col" data-title="Equipe & Rubrica" data-note="Dividimos a entrega entre os 4 integrantes cobrindo 100% da rubrica de 10 pontos: Carlos na camada ANP, Maria Clara no Chat Gemini e i18n, Micael no N8NService, despacho e DLQ/ChatOps, e Roger em QA, testes e evidências.">
+      <div>
+        <div class="eyebrow">Matriz de Responsabilidades &amp; Avaliação</div>
+        <div class="h-section" style="font-size:26px;">Divisão da Equipe &amp; Rubrica (10,0 pts)</div>
+      </div>
+      <table class="rubric-table">
+        <thead>
+          <tr><th>Critério Avaliativo</th><th>Responsável</th><th>Peso</th><th>Máx.</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Consulta e Sugestão de Postos ANP (CNPJ, nota e combustíveis)</td><td>Carlos</td><td>20%</td><td>2,0 pts</td></tr>
+          <tr><td>Chat Interativo com Gemini e i18n (11 idiomas)</td><td>Maria Clara</td><td>20%</td><td>2,0 pts</td></tr>
+          <tr><td>Despacho Multicanal via n8n (BackgroundTasks E-mail / WhatsApp)</td><td>Micael</td><td>20%</td><td>2,0 pts</td></tr>
+          <tr><td>DLQ Silenciosa e ChatOps via Telegram (/status, X-Support-Key)</td><td>Micael / Roger</td><td>15%</td><td>1,5 pts</td></tr>
+          <tr><td>Mídias de Ilustração e Evidências Visuais (docs/evidencias/)</td><td>Roger / Equipe</td><td>15%</td><td>1,5 pts</td></tr>
+          <tr><td>Qualidade de Código e Testes Automatizados (Pydantic v2, 90 testes)</td><td>Roger / Equipe</td><td>10%</td><td>1,0 pt</td></tr>
+        </tbody>
+      </table>
+      <div class="team-grid">
+        <div class="team-card"><h4>Maria Clara</h4><p>Frontend React 19, Leaflet ANP, ChatRoteiro, i18n (11 idiomas), Fluent 2 / WCAG 2.2 AA.</p></div>
+        <div class="team-card"><h4>Micael</h4><p><code>N8NService</code>, <code>BackgroundTasks</code>, workflows <code>n8n/</code>, DLQ e ChatOps Telegram.</p></div>
+        <div class="team-card"><h4>Carlos</h4><p>Ranqueamento ANP (<code>postos_service.py</code>), Pydantic v2, Open-Elevation e custos.</p></div>
+        <div class="team-card"><h4>Roger</h4><p>Suítes <code>pytest</code> (77) + <code>vitest</code> (13), SSE, GPX 1.1, Prometheus e evidências.</p></div>
+      </div>
+      <span class="slide-num">12 / 14</span>
+    </section>
+
+    <!-- SLIDE 13: ARGUIÇÃO -->
     <section class="slide layout-portfolio" data-title="Arguição Técnica" data-note="Para fechar, os 4 pontos principais de arguição: ASGI libera o event loop com asyncio.gather, BackgroundTasks desacopla webhooks do n8n, SSE é ideal para streaming unidirecional de IA e os testes usam mocks e SQLite isolado.">
       <div class="port-header">
         <div>
@@ -841,13 +956,13 @@
         </div>
         <div class="tile-gray">
           <div class="t-title">Testes Isolados</div>
-          <div class="t-desc">Mocks/fixtures + SQLite de teste (<code>test_db</code>) garantem 76 testes determinísticos sem depender de rede externa.</div>
+          <div class="t-desc">Mocks/fixtures + SQLite de teste (<code>test_db</code>) garantem 90 testes determinísticos sem depender de rede externa.</div>
         </div>
       </div>
-      <span class="slide-num">11 / 12</span>
+      <span class="slide-num">13 / 14</span>
     </section>
 
-    <!-- SLIDE 12: END SLIDE -->
+    <!-- SLIDE 14: END SLIDE -->
     <section class="slide slide-navy" data-title="Obrigado" data-note="Muito obrigado, Professor Maykol! Estamos à disposição para perguntas e demonstração de qualquer ponto do código.">
       <div class="cover-title">OBRIGADO</div>
       <div class="cover-line"></div>
@@ -859,7 +974,7 @@
         <span>·</span>
         <span>n8n.usemicael.online</span>
       </div>
-      <span class="slide-num">12 / 12</span>
+      <span class="slide-num">14 / 14</span>
     </section>
 
   </main>
