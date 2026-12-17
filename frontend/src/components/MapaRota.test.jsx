@@ -107,16 +107,17 @@ const ROTEIRO_MOCK = {
   paradas_recarga: [
     {
       km_parada: 160.0,
-      nome: 'Posto Ipiranga Piripiri BR-343',
+      nome: 'Posto Petrobras (Vibra) Piripiri Petecas BR-343 / BR-222',
       tipo: 'Posto de Combustível Rodoviário',
-      lat: -4.2736,
-      lon: -41.7769,
+      lat: -4.25411,
+      lon: -41.75785,
       tempo_estimado_min: 15,
       reserva_restante_pct: 18,
-      cnpj: '06.842.190/0001-32',
-      razao_social: 'Auto Posto Piripiri Matriz Ltda',
+      cnpj: '06.596.928/0001-67',
+      razao_social: 'PEDRO NERES DE BRITO',
       avaliacao: 4.9,
-      tempo_autorizacao_anp: 19,
+      tempo_autorizacao_anp: 24,
+      autorizacao_anp: 'PR/PI0022355',
       combustiveis: ['Gasolina Comum', 'Gasolina Aditivada', 'Etanol', 'Diesel S10'],
       rodovia: 'BR-343',
       municipio: 'Piripiri',
@@ -146,10 +147,11 @@ describe('Componente MapaRota', () => {
     const popupsHtml = bindPopupMock.mock.calls.map((call) => call[0]);
     const popupAnp = popupsHtml.find((html) => html.includes('posto-anp-popup'));
     expect(popupAnp).toBeDefined();
-    expect(popupAnp).toContain('06.842.190/0001-32');
-    expect(popupAnp).toContain('Auto Posto Piripiri Matriz Ltda');
+    expect(popupAnp).toContain('06.596.928/0001-67');
+    expect(popupAnp).toContain('PEDRO NERES DE BRITO');
     expect(popupAnp).toContain('4.9');
-    expect(popupAnp).toContain('19');
+    expect(popupAnp).toContain('24 anos');
+    expect(popupAnp).toContain('PR/PI0022355');
     expect(popupAnp).toContain('Gasolina Comum, Gasolina Aditivada, Etanol, Diesel S10');
   });
 
@@ -160,9 +162,9 @@ describe('Componente MapaRota', () => {
       postos_anp: [
         {
           ...ROTEIRO_MOCK.paradas_recarga[0],
-          nome: 'Posto Shell Trevo de Piripiri BR-343',
-          cnpj: '11.309.455/0001-74',
-          razao_social: 'Comercial de Combustíveis Serra Grande S.A.',
+          nome: 'Posto Ipiranga Piripiri Av. Aderson Ferreira (BR-343)',
+          cnpj: '08.610.759/0001-06',
+          razao_social: 'S. P. PETROLEO E DERIVADOS LTDA',
         },
       ],
     };
@@ -171,9 +173,9 @@ describe('Componente MapaRota', () => {
     await waitFor(() => expect(bindPopupMock).toHaveBeenCalled());
 
     const popupsHtml = bindPopupMock.mock.calls.map((call) => call[0]);
-    const popupAnp = popupsHtml.find((html) => html.includes('11.309.455/0001-74'));
+    const popupAnp = popupsHtml.find((html) => html.includes('08.610.759/0001-06'));
     expect(popupAnp).toBeDefined();
-    expect(popupAnp).toContain('Comercial de Combustíveis Serra Grande S.A.');
+    expect(popupAnp).toContain('S. P. PETROLEO E DERIVADOS LTDA');
 
     // Verifica badges limpos e controles de viagem sem poluição visual
     expect(screen.getByText(/330,5 km/i)).toBeDefined();

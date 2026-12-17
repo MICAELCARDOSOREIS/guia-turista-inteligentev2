@@ -145,7 +145,7 @@ export default function MapaRota({
           ${p.razao_social ? `<span><b>Razão Social:</b> ${p.razao_social}</span><br/>` : ''}
           <span><b>CNPJ:</b> ${p.cnpj || 'Não informado'}</span><br/>
           <span><b>Avaliação:</b> ${p.avaliacao != null ? `⭐ ${p.avaliacao}` : 'N/A'}</span><br/>
-          <span><b>Tempo de autorização ANP:</b> ${p.tempo_autorizacao_anp || 'Não informado'}</span><br/>
+          <span><b>Tempo de autorização ANP:</b> ${p.tempo_autorizacao_anp != null && p.tempo_autorizacao_anp > 0 ? `${p.tempo_autorizacao_anp} anos` : 'Não informado'}${p.autorizacao_anp ? ` (${p.autorizacao_anp})` : ''}</span><br/>
           <span><b>Combustíveis:</b> ${combustiveisTexto}</span>
           ${p.tipo ? `<br/><small>${p.tipo}${p.tempo_estimado_min != null ? ` • ${p.tempo_estimado_min} min` : ''}${p.reserva_restante_pct != null ? ` • Reserva ${p.reserva_restante_pct}%` : ''}</small>` : ''}
         </div>

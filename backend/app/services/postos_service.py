@@ -84,6 +84,10 @@ def _formatar_posto_anp(
         "rodovia": posto["rodovia"],
         "municipio": posto["municipio"],
         "rank_regulatorio": rank_regulatorio,
+        "codigo_simp": posto.get("codigo_simp", ""),
+        "autorizacao_anp": posto.get("autorizacao_anp", ""),
+        "bandeira": posto.get("bandeira", ""),
+        "fonte_dados": posto.get("fonte_dados", "Dados Abertos ANP"),
     }
 
 
@@ -207,13 +211,13 @@ def calcular_paradas_autonomia(
                 "lon": round(lon_p, 5),
                 "tempo_estimado_min": tempo_medio,
                 "reserva_restante_pct": 18,
-                "cnpj": f"00.000.{100 + indice:03d}/0001-{10 + (indice % 89):02d}",
-                "razao_social": f"{nome_rede} Rodoviário Ltda",
+                "cnpj": "Não cadastrado no corredor ANP",
+                "razao_social": f"{nome_rede} (estimativa sem registro ANP próximo)",
                 "avaliacao": 4.5,
-                "tempo_autorizacao_anp": 10,
+                "tempo_autorizacao_anp": 0,
                 "combustiveis": list(combustiveis_padrao),
-                "rodovia": "BR-343",
-                "municipio": "Piripiri",
+                "rodovia": "Rota estimada",
+                "municipio": "Trecho rodoviário",
                 "rank_regulatorio": indice + 1,
             })
 

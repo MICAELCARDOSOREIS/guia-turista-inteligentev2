@@ -3,6 +3,7 @@
 import pytest
 from httpx import AsyncClient
 
+from app.core.catalogo import POSTOS_ANP_CATALOGO
 from app.services.postos_service import (
     _calcular_score_regulatorio,
     calcular_paradas_autonomia,
@@ -61,9 +62,28 @@ def test_ranqueamento_anp_ordena_por_score_regulatorio():
 
     scores = [_calcular_score_regulatorio(p) for p in postos]
     assert scores == sorted(scores, reverse=True)
-    # Em Piripiri BR-343, Auto Posto Piripiri Matriz Ltda (4.9, 19 anos) lidera o ranking
+    # Em Piripiri BR-343, PEDRO NERES DE BRITO (4.9, 24 anos, SIMP 1014395) lidera o ranking
     assert "Piripiri" in postos[0]["nome"]
-    assert postos[0]["cnpj"] == "06.842.190/0001-32"
+    assert postos[0]["cnpj"] == "06.596.928/0001-67"
+
+
+def _validar_cnpj_digitos(cnpj: str) -> bool:
+    digitos = [int(c) for c in cnpj if c.isdigit()]
+    if len(digitos) != 14 or len(set(digitos)) == 1:
+        return False
+    p1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
+    p2 = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
+    r1 = sum(a * b for a, b in zip(digitos[:12], p1)) % 11
+    dv1 = 0 if r1 < 2 else 11 - r1
+    r2 = sum(a * b for a, b in zip(digitos[:13], p2)) % 11
+    dv2 = 0 if r2 < 2 else 11 - r2
+    return digitos[12] == dv1 and digitos[13] == dv2
+
+
+def test_todos_cnpjs_catalogo_sao_matematicamente_validos():
+    assert len(POSTOS_ANP_CATALOGO) > 0
+    for posto in POSTOS_ANP_CATALOGO:
+        assert _validar_cnpj_digitos(posto["cnpj"]), f"CNPJ inválido: {posto['cnpj']}"
 
 
 def test_eletroposto_br343_piripiri_retorna_dados_ev():

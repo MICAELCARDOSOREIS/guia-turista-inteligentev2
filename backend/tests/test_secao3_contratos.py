@@ -47,7 +47,7 @@ def test_get_postos_municipio_piripiri():
     assert data["uf"] == "PI"
     assert data["total"] >= 1
     cnpjs = [p["cnpj"] for p in data["postos"]]
-    assert "06.842.190/0001-32" in cnpjs
+    assert "06.596.928/0001-67" in cnpjs
 
 
 def test_post_despachar_n8n_retorna_202(client, criar_roteiro, monkeypatch):
