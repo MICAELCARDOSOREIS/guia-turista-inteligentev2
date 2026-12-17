@@ -166,11 +166,37 @@ describe('Componente MapaRota', () => {
     expect(popupAnp).toContain('GASOLINA C COMUM');
     expect(popupAnp).not.toContain('Avaliação');
     expect(popupAnp).not.toContain('Tempo de autorização');
-    expect(screen.getByText(/estados de origem e destino/i)).toBeDefined();
-    expect(screen.getByRole('status').textContent).toMatch(/consulta à anp concluída/i);
-    expect(screen.getByRole('status').textContent).toMatch(/avaliações dos postos/i);
+    expect(screen.getByRole('status').textContent).toMatch(
+      /Entre Teresina - PI e Parnaíba - PI/i,
+    );
+    expect(screen.getByRole('status').textContent).toMatch(/não encontrou postos oficiais/i);
+    expect(screen.getByRole('status').textContent).toMatch(/avaliações/i);
     expect(screen.getByRole('status').textContent).not.toMatch(/eletropostos|recarga elétrica/i);
     expect(screen.getByText(/0 postos ANP no mapa/i)).toBeDefined();
+  });
+
+  it('destaca postos oficiais e o destino quando a consulta encontra revendedores', async () => {
+    const roteiroComPosto = {
+      ...ROTEIRO_MOCK,
+      postos_anp: [
+        {
+          ...ROTEIRO_MOCK.paradas_recarga[0],
+          nome: 'POSTO DELTA LTDA',
+          municipio: 'Parnaíba',
+          uf: 'PI',
+        },
+      ],
+    };
+
+    render(<MapaRota roteiro={roteiroComPosto} userId="usr_teste" />);
+    await waitFor(() => expect(bindPopupMock).toHaveBeenCalled());
+
+    const aviso = screen.getByRole('status').textContent;
+    expect(aviso).toMatch(/Entre Teresina - PI e Parnaíba - PI/i);
+    expect(aviso).toMatch(/1 posto oficial/i);
+    expect(aviso).toMatch(/Parnaíba\/PI/);
+    expect(aviso).toMatch(/POSTO DELTA LTDA/);
+    expect(aviso).toMatch(/não inclui avaliações/i);
   });
 
   it('menciona eletropostos apenas para veículos elétricos', async () => {
@@ -183,7 +209,8 @@ describe('Componente MapaRota', () => {
     render(<MapaRota roteiro={roteiroEletrico} userId="usr_teste" />);
     await waitFor(() => expect(bindPopupMock).toHaveBeenCalled());
 
-    expect(screen.getByRole('status').textContent).toMatch(/eletropostos.*estimados/i);
+    expect(screen.getByRole('status').textContent).toMatch(/pontos de recarga são estimados/i);
+    expect(screen.getByRole('status').textContent).toMatch(/não mantém cadastro de eletropostos/i);
   });
 
   it('exibe cadastro ANP com campos reais quando não há parada planejada', async () => {
@@ -212,7 +239,7 @@ describe('Componente MapaRota', () => {
     // Verifica badges limpos e controles de viagem sem poluição visual
     expect(screen.getByText(/330,5 km/i)).toBeDefined();
     expect(screen.getByText(/4h 30m/i)).toBeDefined();
-    expect(screen.getByText(/0 Paradas Sugeridas/i)).toBeDefined();
+    expect(screen.getByText(/Sem paradas/i)).toBeDefined();
     expect(screen.getByText(/Custos e divisão/i)).toBeDefined();
   });
 

@@ -4,6 +4,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { calcularCustosApi } from '../services/api';
 import BotoesControleViagem from './BotoesControleViagem';
+import { avisoAnp, resumoParadas } from '../utils/paradasRota';
 
 function escapeHtml(valor) {
   return String(valor ?? '').replace(/[&<>"']/g, (caractere) => ({
@@ -219,10 +220,20 @@ export default function MapaRota({
   const moeda = (valor) =>
     valor?.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) ?? '—';
   const paradas = roteiro.paradas_recarga?.length || 0;
-  const postosAnp = roteiro.postos_anp?.length || 0;
+  const listaPostosAnp = roteiro.postos_anp || [];
+  const postosAnp = listaPostosAnp.length;
   const desnivel = altimetria?.desnivel_liquido_m;
   const diagnosticoAnp = roteiro.diagnostico_anp;
   const veiculoEletrico = custos?.tipo_propulsao === 'ev';
+  const resumo = resumoParadas(paradas, roteiro.destino);
+  const aviso = avisoAnp({
+    destino: roteiro.destino,
+    origem: roteiro.origem,
+    status: diagnosticoAnp?.status,
+    postosAnp: listaPostosAnp,
+    paradas,
+    veiculoEletrico,
+  });
   return (
     <div className="card route-box">
       <div className="metrics">
@@ -234,12 +245,12 @@ export default function MapaRota({
           <Clock3 size={17} />
           {rota.duracao_formatada}
         </span>
-        <span title="Paradas calculadas pela autonomia do veículo; podem não ser postos confirmados.">
+        <span title={resumo.titulo}>
           <Fuel size={17} />
-          {paradas} {paradas === 1 ? 'parada sugerida' : 'paradas sugeridas'}
+          {resumo.rotulo}
         </span>
         {diagnosticoAnp?.status === 'consultado' && !veiculoEletrico && (
-          <span title="Revendedores oficiais da ANP próximos ao trajeto e exibidos no mapa.">
+          <span title={`Postos oficiais da ANP no trajeto até ${roteiro.destino}.`}>
             <MapPin size={17} />
             {postosAnp} {postosAnp === 1 ? 'posto ANP no mapa' : 'postos ANP no mapa'}
           </span>
@@ -253,17 +264,7 @@ export default function MapaRota({
         )}
       </div>
       <div ref={mapRef} className="map-container" role="region" aria-label="Mapa do trajeto" />
-      {diagnosticoAnp && (
-        <small role="status">
-          {diagnosticoAnp.status === 'indisponivel'
-            ? 'Consulta à API oficial da ANP indisponível. Paradas estimadas não indicam estabelecimentos reais.'
-            : diagnosticoAnp.status === 'eletropostos_indisponiveis'
-              ? 'A ANP não mantém cadastro de eletropostos; os pontos de recarga são estimados.'
-              : diagnosticoAnp.status === 'consultado'
-                ? 'Consulta à ANP concluída nos estados de origem e destino. Até 20 postos oficiais próximos ao trajeto são exibidos; a base não inclui avaliações dos postos.'
-                : 'Dados da ANP não consultados: informe as UFs de origem e destino para a busca oficial.'}
-        </small>
-      )}
+      {diagnosticoAnp && <small role="status">{aviso}</small>}
       <BotoesControleViagem
         roteiro={roteiro}
         userId={userId}
