@@ -123,10 +123,7 @@ async def test_consulta_de_rota_filtra_pelo_corredor_e_nao_inventa_estacoes():
 
 @pytest.mark.asyncio
 async def test_consulta_de_rota_distribui_ate_20_postos_pelo_trajeto():
-    dados = [
-        registro(str(200 + indice), "Teresina", "0", str(indice / 50))
-        for indice in range(51)
-    ]
+    dados = [registro(str(200 + indice), "Teresina", "0", str(indice / 50)) for indice in range(51)]
 
     async def responder(_: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"succeeded": True, "data": dados})

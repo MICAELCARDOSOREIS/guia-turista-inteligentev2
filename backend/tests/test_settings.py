@@ -1,5 +1,6 @@
 from app.core.config import get_settings
 
+
 def test_settings_default_values():
     settings = get_settings()
     assert settings.PORT == 8001

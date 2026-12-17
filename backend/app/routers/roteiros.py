@@ -7,8 +7,20 @@ import logging
 import time
 import uuid
 from typing import Annotated, Any
+
 import httpx
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Path, Query, Request, Response, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    Header,
+    HTTPException,
+    Path,
+    Query,
+    Request,
+    Response,
+    status,
+)
 from fastapi.responses import StreamingResponse
 
 from app.core.catalogo import DESTINOS_CATALOGO
@@ -58,11 +70,14 @@ router = APIRouter(prefix="/roteiros", tags=["Roteiros Turísticos"])
 REQUISICOES_ATIVAS: set[str] = set()
 lock_requisicoes = asyncio.Lock()
 
+
 async def despachar_compartilhamento_background(roteiro_id: str, canal: str, destinatario: str):
     """Execução assíncrona em segundo plano de webhooks de notificação."""
     await asyncio.sleep(0.1)
     # Log estruturado ou integração externa
-    print(f"[BACKGROUND] Notificação do roteiro {roteiro_id} despachada via {canal} para {destinatario}.")
+    print(
+        f"[BACKGROUND] Notificação do roteiro {roteiro_id} despachada via {canal} para {destinatario}."
+    )
 
 
 async def despachar_roteiro_n8n_background(payload_dict: dict[str, Any]):
@@ -143,7 +158,11 @@ async def planejar_roteiro(
                     distancia_total_km=distancia_km,
                 )
             except ANPServiceUnavailable:
-                logger.warning("Dados ANP indisponíveis para o roteiro %s -> %s.", payload.origem_cidade, payload.destino_cidade)
+                logger.warning(
+                    "Dados ANP indisponíveis para o roteiro %s -> %s.",
+                    payload.origem_cidade,
+                    payload.destino_cidade,
+                )
                 postos_anp = []
                 diagnostico_anp = {
                     "status": "indisponivel",
@@ -297,11 +316,27 @@ async def obter_mapa_rota(
 
 
 @router.post("/stream-guia", summary="Geração de Guia por IA em Streaming (SSE)")
-async def stream_guia_ia(payload: GuiaStreamRequest, request: Request):
+async def stream_guia_ia(
+    payload: GuiaStreamRequest, request: Request, db: Banco, usuario: UsuarioAtivo
+):
     """Endpoint de Server-Sent Events (SSE) para transmissão em tempo real do guia."""
     idioma_req = payload.idioma or request.headers.get("Accept-Language") or "pt-BR"
 
+    salvo = (
+        dict(obter_viagem(db, usuario.id, payload.roteiro_id).dados) if payload.roteiro_id else None
+    )
+
+    db.commit()
+
     async def evento_generator():
+        if salvo is not None:
+            texto = salvo.get("guia", "")
+            for inicio in range(0, len(texto), 160):
+                if await request.is_disconnected():
+                    return
+                yield f"data: {json.dumps({'chunk': texto[inicio : inicio + 160], 'done': False})}\n\n"
+            yield f"data: {json.dumps({'chunk': '', 'done': True, 'diagnostico_ia': salvo.get('diagnostico_ia', {})})}\n\n"
+            return
         diagnostico_ia: dict[str, Any] = {}
         try:
             async for chunk in gerar_guia_ia_stream_async(
@@ -321,8 +356,9 @@ async def stream_guia_ia(payload: GuiaStreamRequest, request: Request):
 
             # Evento sinalizador de término
             yield f"data: {json.dumps({'chunk': '', 'done': True, 'diagnostico_ia': diagnostico_ia})}\n\n"
-        except Exception as exc:
-            erro_sse = json.dumps({"chunk": f"\n\n[Erro no streaming: {exc}]", "done": True})
+        except Exception:
+            logger.exception("Falha no streaming do guia")
+            erro_sse = json.dumps({"error": "Não foi possível concluir o guia.", "done": True})
             yield f"data: {erro_sse}\n\n"
 
     return StreamingResponse(
@@ -351,16 +387,22 @@ async def calcular_custos(payload: CustosRequest):
 
 @router.get("/exportar/gpx", summary="Download de arquivo GPX 1.1")
 async def exportar_gpx(
-    origem: Annotated[str, Query(min_length=1, description="Município de origem")] = "Origem",
-    destino: Annotated[str, Query(min_length=1, description="Município de destino")] = "Destino",
-    distancia_km: Annotated[float, Query(gt=0, description="Distância total em km")] = 300.0,
+    db: Banco,
+    usuario: UsuarioAtivo,
+    roteiro_id: Annotated[str, Query(min_length=1)],
 ):
-    coords = [(-42.8016, -5.0892), (-41.7766, -2.9038)]
+    roteiro = obter_viagem(db, usuario.id, roteiro_id)
+    dados = roteiro.dados
+    coords = (dados.get("rota") or {}).get("coordinates", [])
+    if len(coords) < 2:
+        raise HTTPException(409, "Roteiro sem traçado disponível para exportação.")
+    origem = dados.get("origem") or roteiro.origem_cidade
+    destino = dados.get("destino") or roteiro.destino_cidade
     conteudo_gpx = gerar_xml_gpx(origem, destino, coords)
     return Response(
         content=conteudo_gpx,
         media_type="application/gpx+xml",
-        headers={"Content-Disposition": f'attachment; filename="itinerario-{origem}-para-{destino}.gpx"'},
+        headers={"Content-Disposition": 'attachment; filename="itinerario.gpx"'},
     )
 
 
@@ -372,7 +414,8 @@ async def minhas_viagens(db: Banco, usuario: UsuarioAtivo):
 @router.delete("/{roteiro_id}", summary="Exclusão pontual de viagem")
 async def excluir_viagem(
     roteiro_id: Annotated[str, Path(min_length=1, description="Identificador do roteiro")],
-    db: Banco, usuario: UsuarioAtivo,
+    db: Banco,
+    usuario: UsuarioAtivo,
 ):
     db.delete(obter_viagem(db, usuario.id, roteiro_id))
     db.commit()
@@ -383,7 +426,8 @@ async def excluir_viagem(
 async def marcar_visita(
     roteiro_id: Annotated[str, Path(min_length=1, description="Identificador do roteiro")],
     payload: VisitaPatchRequest,
-    db: Banco, usuario: UsuarioAtivo,
+    db: Banco,
+    usuario: UsuarioAtivo,
 ):
     roteiro = obter_viagem(db, usuario.id, roteiro_id)
     visitados = set(roteiro.dados.get("atrativos_visitados", []))
@@ -400,7 +444,8 @@ async def marcar_visita(
 async def compartilhar_roteiro(
     roteiro_id: Annotated[str, Query(min_length=1, description="Identificador do roteiro")],
     payload: CompartilharRequest,
-    db: Banco, usuario: UsuarioAtivo,
+    db: Banco,
+    usuario: UsuarioAtivo,
     background_tasks: BackgroundTasks,
 ):
     obter_viagem(db, usuario.id, roteiro_id)
@@ -410,7 +455,10 @@ async def compartilhar_roteiro(
         canal=payload.canal,
         destinatario=payload.destinatario or "contato@guiadoturista.com.br",
     )
-    return {"status": "ok", "mensagem": f"Compartilhamento via {payload.canal} despachado em segundo plano."}
+    return {
+        "status": "ok",
+        "mensagem": f"Compartilhamento via {payload.canal} despachado em segundo plano.",
+    }
 
 
 @router.post("/chat", summary="Diálogo interativo multilíngue com o Guia IA")
@@ -440,7 +488,8 @@ async def chat_guia_ia(payload: GuiaChatRequest, request: Request):
 )
 async def despachar_roteiro(
     payload: DespachoRoteiroRequest,
-    db: Banco, usuario: UsuarioAtivo,
+    db: Banco,
+    usuario: UsuarioAtivo,
     background_tasks: BackgroundTasks,
 ):
     """Agenda o envio do roteiro para o webhook do n8n em segundo plano."""
@@ -461,7 +510,8 @@ class RoteirosController:
     def __init__(self, n8n_service: N8NService | None = None) -> None:
         """Inicializa o controlador injetando o serviço de mensageria n8n."""
         self.n8n_service = n8n_service or N8NService(
-            roteiro_webhook_url=settings.N8N_DESPACHAR_WEBHOOK_URL or settings.N8N_ROTEIRO_WEBHOOK_URL
+            roteiro_webhook_url=settings.N8N_DESPACHAR_WEBHOOK_URL
+            or settings.N8N_ROTEIRO_WEBHOOK_URL
         )
 
     async def obter_postos_municipio(
@@ -474,7 +524,9 @@ class RoteirosController:
         try:
             postos = await consultar_postos_anp_municipio(client, municipio, uf)
         except ANPServiceUnavailable:
-            raise HTTPException(502, "Não foi possível consultar os dados oficiais da ANP.") from None
+            raise HTTPException(
+                502, "Não foi possível consultar os dados oficiais da ANP."
+            ) from None
         return PostosRecomendadosResponse(
             municipio=municipio,
             uf=uf.upper() if uf else None,
@@ -508,7 +560,8 @@ class RoteirosController:
     async def despachar_roteiro(
         self,
         payload: DespacharRoteiroN8NRequest | DespachoRoteiroRequest,
-        db: Banco, usuario: UsuarioAtivo,
+        db: Banco,
+        usuario: UsuarioAtivo,
         background_tasks: BackgroundTasks,
     ) -> DespacharRoteiroN8NResponse:
         """Despacha o roteiro via BackgroundTasks para orquestração multicanal no n8n."""
@@ -552,7 +605,9 @@ class TelemetriaOperacionalController:
         """Retorna métricas consolidadas de uptime, rotas e provedores externos para o ChatOps."""
         dados = await obter_telemetria()
         dados["uptime_segundos"] = round(time.time() - INICIO_SERVIDOR, 2)
-        dados.setdefault("provedores", ["Open-Meteo", "OSRM", "Open-Elevation", "Google Gemini", "ANP"])
+        dados.setdefault(
+            "provedores", ["Open-Meteo", "OSRM", "Open-Elevation", "Google Gemini", "ANP"]
+        )
         return dados
 
     async def simular_falha_dlq(

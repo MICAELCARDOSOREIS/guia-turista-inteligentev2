@@ -1,8 +1,9 @@
 """Cache em memória com TTL e thread-safe."""
 
-import time
 import threading
+import time
 from typing import Any
+
 
 class TTLCache:
     def __init__(self, default_ttl_seconds: int = 300):
@@ -36,5 +37,6 @@ class TTLCache:
     def clear(self) -> None:
         with self._lock:
             self._store.clear()
+
 
 global_cache = TTLCache(default_ttl_seconds=600)

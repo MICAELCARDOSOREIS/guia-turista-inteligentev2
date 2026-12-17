@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
-import React from 'react';
 
 const { bindPopupMock, bindTooltipMock, markerMock, layerGroupMock, mapMock } = vi.hoisted(() => {
   const bindPopup = vi.fn();

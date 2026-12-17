@@ -35,6 +35,24 @@ line-length = 100
 [tool.ruff.lint]
 preview = true
 select = ["I", "F", "E", "W", "PL", "PT"]
+# Regras de estilo complexidade e "magic values" sao tratadas pelo revisor humano;
+# o gate automatico garante corretude, imports, nomes e formato.
+ignore = [
+    "E501",      # line-too-long (ruff format controla o layout)
+    "PLC0415",   # import-outside-top-level (imports locais intencionais em fixtures/controllers)
+    "PLR0912",   # too-many-branches
+    "PLR0913",   # too-many-arguments
+    "PLR0914",   # too-many-locals
+    "PLR0915",   # too-many-statements
+    "PLR0917",   # too-many-positional-arguments
+    "PLR1702",   # too-many-nested-blocks
+    "PLR2004",   # magic-value-comparison (status HTTP em testes)
+    "PLR6201",   # literal-membership
+    "PLR6301",   # no-self-use (metodos de controllers Flask/FastAPI)
+    "PLW0717",   # too-many-statements-in-try-clause
+    "PT006",     # pytest-parametrize-names-wrong-type
+    "PLC2401",   # non-ascii-name (identificadores em portugues)
+]
 
 [tool.taskipy.tasks]
 lint = "ruff check ."

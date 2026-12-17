@@ -1,6 +1,7 @@
 """Model ORM para roteiros turísticos planejados."""
 
 from datetime import datetime
+
 from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -18,7 +19,9 @@ class Roteiro(Base):
     origem_uf: Mapped[str] = mapped_column(String(2))
     destino_cidade: Mapped[str] = mapped_column(String(100))
     destino_uf: Mapped[str] = mapped_column(String(2))
-    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"), index=True, default=None)
+    usuario_id: Mapped[int | None] = mapped_column(
+        ForeignKey("usuarios.id"), index=True, default=None
+    )
     tipo_propulsao: Mapped[str] = mapped_column(String(20), default="combustao")
     dias_estadia: Mapped[int] = mapped_column(Integer, default=3)
     estilo_viagem: Mapped[str] = mapped_column(String(40), default="Cultural")

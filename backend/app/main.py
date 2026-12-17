@@ -3,24 +3,32 @@
 import time
 import uuid
 from contextlib import asynccontextmanager
+
 import httpx
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
 
 from app.core.config import get_settings
+from app.core.dependencies import Banco
 from app.core.logging_config import setup_logging
 from app.routers import auth, roteiros, suporte, telemetria, turismo
 
 settings = get_settings()
 setup_logging()
 
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Gerenciamento de recursos no ciclo de vida da aplicação (Connection Pool HTTP)."""
     limits = httpx.Limits(max_keepalive_connections=50, max_connections=200)
     timeout = httpx.Timeout(10.0, connect=4.0)
-    client = httpx.AsyncClient(limits=limits, timeout=timeout)
+    client = httpx.AsyncClient(
+        limits=limits,
+        timeout=timeout,
+        event_hooks={"response": [telemetria.registrar_resposta_provedor]},
+    )
     app.state.http_client = client
     settings.DATA_DIR.mkdir(parents=True, exist_ok=True)
     yield
@@ -46,12 +54,13 @@ app.add_middleware(
     expose_headers=["X-Process-Time", "X-Request-ID"],
 )
 
+
 # 2. Middleware de Telemetria e Latência
 @app.middleware("http")
 async def process_time_and_correlation_middleware(request: Request, call_next):
     inicio = time.perf_counter()
     req_id = request.headers.get("X-Request-ID", str(uuid.uuid4())[:8])
-    
+
     try:
         response: Response = await call_next(request)
     except Exception:
@@ -75,7 +84,17 @@ async def healthz():
 
 
 @app.get("/readyz", tags=["Governança"], summary="Readiness Probe")
-async def readyz():
+def readyz(db: Banco, request: Request):
+    try:
+        db.execute(text("SELECT 1"))
+    except Exception:
+        return JSONResponse(
+            status_code=503, content={"status": "not_ready", "banco": "indisponivel"}
+        )
+    if not hasattr(request.app.state, "http_client"):
+        return JSONResponse(
+            status_code=503, content={"status": "not_ready", "pool_http_ativo": False}
+        )
     return {
         "status": "ready",
         "pool_http_ativo": hasattr(app.state, "http_client"),

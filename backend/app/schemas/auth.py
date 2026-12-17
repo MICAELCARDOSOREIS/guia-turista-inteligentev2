@@ -1,6 +1,7 @@
 """Contratos Pydantic v2 para autenticação Google e Sessão Híbrida."""
 
 from typing import Annotated, Optional
+
 from pydantic import BaseModel, ConfigDict, Field
 
 

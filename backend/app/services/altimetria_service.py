@@ -1,11 +1,14 @@
 """Serviço assíncrono de topografia, perfil de elevação e penalização altimétrica."""
 
-import math
 from typing import Any
+
 import httpx
+from fastapi import HTTPException
+
 from app.core.config import get_settings
 
 settings = get_settings()
+
 
 def calcular_penalizacao_altimetrica(ganho_elevacao_m: float, distancia_km: float) -> float:
     """Calcula a penalização percentual no consumo provocada por aclives de serra.
@@ -13,7 +16,7 @@ def calcular_penalizacao_altimetrica(ganho_elevacao_m: float, distancia_km: floa
     """
     if distancia_km <= 0:
         return 0.0
-    razao_inclinacao = (ganho_elevacao_m / distancia_km)
+    razao_inclinacao = ganho_elevacao_m / distancia_km
     penalidade = min(max(razao_inclinacao * 1.5, 0.0), 25.0)
     return round(penalidade, 1)
 
@@ -30,9 +33,7 @@ async def obter_perfil_altimetrico_async(
 
     # Se tivermos pontos, podemos tentar a Open-Elevation
     url = f"{settings.OPEN_ELEVATION_BASE_URL}/lookup"
-    payload = {
-        "locations": [{"latitude": pt[1], "longitude": pt[0]} for pt in amostras]
-    }
+    payload = {"locations": [{"latitude": pt[1], "longitude": pt[0]} for pt in amostras]}
 
     try:
         resp = await client.post(url, json=payload, timeout=3.5)
@@ -40,20 +41,17 @@ async def obter_perfil_altimetrico_async(
             results = resp.json().get("results", [])
             for idx, res in enumerate(results):
                 dist_ponto = round((idx / max(len(results) - 1, 1)) * distancia_km, 1)
-                alturas.append({
-                    "km": dist_ponto,
-                    "elevacao": float(res.get("elevation", 50.0)),
-                })
+                alturas.append(
+                    {
+                        "km": dist_ponto,
+                        "elevacao": float(res["elevation"]),
+                    }
+                )
     except Exception:
         pass
 
-    # Fallback sintético realista baseado em relevo brasileiro
-    if not alturas:
-        for idx, pt in enumerate(amostras):
-            dist_ponto = round((idx / max(len(amostras) - 1, 1)) * distancia_km, 1)
-            # Relevo suave com serra intermediária
-            elev_estimada = 80.0 + 220.0 * math.sin((idx / max(len(amostras), 1)) * math.pi)
-            alturas.append({"km": dist_ponto, "elevacao": round(elev_estimada, 1)})
+    if not alturas or len(alturas) != len(amostras):
+        raise HTTPException(503, "Perfil altimétrico indisponível. Tente novamente mais tarde.")
 
     valores_elev = [p["elevacao"] for p in alturas]
     alt_max = max(valores_elev)

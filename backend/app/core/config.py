@@ -3,14 +3,17 @@
 import secrets
 from functools import lru_cache
 from pathlib import Path
+
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 STATIC_DATA_DIR = BASE_DIR / "static" / "data"
 
+
 class Settings(BaseSettings):
     """Configurações centralizadas com tipagem estrita."""
+
     model_config = SettingsConfigDict(
         env_file=str(BASE_DIR / ".env"),
         env_file_encoding="utf-8",
@@ -49,10 +52,16 @@ class Settings(BaseSettings):
 
     # n8n Orchestrator Webhooks
     N8N_WEBHOOK_URL: str = "https://n8n-363358277608.us-west1.run.app/webhook/turismo-novo-ponto"
-    N8N_WEBHOOK_TEST_URL: str = "https://n8n-363358277608.us-west1.run.app/webhook-test/turismo-novo-ponto"
+    N8N_WEBHOOK_TEST_URL: str = (
+        "https://n8n-363358277608.us-west1.run.app/webhook-test/turismo-novo-ponto"
+    )
     N8N_DLQ_WEBHOOK_URL: str = "https://n8n-363358277608.us-west1.run.app/webhook/turismo-dlq"
-    N8N_DESPACHAR_WEBHOOK_URL: str = "https://n8n-363358277608.us-west1.run.app/webhook/turismo-despachar-roteiro"
-    N8N_ROTEIRO_WEBHOOK_URL: str = "https://n8n-363358277608.us-west1.run.app/webhook/turismo-despachar-roteiro"
+    N8N_DESPACHAR_WEBHOOK_URL: str = (
+        "https://n8n-363358277608.us-west1.run.app/webhook/turismo-despachar-roteiro"
+    )
+    N8N_ROTEIRO_WEBHOOK_URL: str = (
+        "https://n8n-363358277608.us-west1.run.app/webhook/turismo-despachar-roteiro"
+    )
 
     # Suporte & ChatOps (Telegram)
     SUPPORT_API_KEY: str = secrets.token_urlsafe(32)
@@ -77,5 +86,7 @@ def get_settings() -> Settings:
 _default_settings = get_settings()
 N8N_WEBHOOK_URL: str = _default_settings.N8N_WEBHOOK_URL
 N8N_DLQ_WEBHOOK_URL: str = _default_settings.N8N_DLQ_WEBHOOK_URL
-N8N_ROTEIRO_WEBHOOK_URL: str = _default_settings.N8N_ROTEIRO_WEBHOOK_URL or _default_settings.N8N_DESPACHAR_WEBHOOK_URL
+N8N_ROTEIRO_WEBHOOK_URL: str = (
+    _default_settings.N8N_ROTEIRO_WEBHOOK_URL or _default_settings.N8N_DESPACHAR_WEBHOOK_URL
+)
 SUPPORT_API_KEY: str = _default_settings.SUPPORT_API_KEY

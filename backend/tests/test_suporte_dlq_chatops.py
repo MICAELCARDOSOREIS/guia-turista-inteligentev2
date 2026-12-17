@@ -1,6 +1,7 @@
 """Testes para DLQ (Dead Letter Queue) e endpoints autenticados ChatOps Telegram."""
 
 import uuid
+
 import pytest
 from httpx import AsyncClient
 
@@ -45,7 +46,9 @@ async def test_post_dlq_retorna_202_e_trace_id_valido(async_client: AsyncClient,
         ("POST", "/api/v1/suporte/testardlq"),
     ],
 )
-async def test_chatops_sem_support_key_retorna_403(async_client: AsyncClient, metodo: str, caminho: str):
+async def test_chatops_sem_support_key_retorna_403(
+    async_client: AsyncClient, metodo: str, caminho: str
+):
     res = await async_client.request(metodo, caminho)
     assert res.status_code == 403
 
@@ -79,7 +82,9 @@ async def test_chatops_status_uptime_telemetria_com_support_key(async_client: As
 
 
 @pytest.mark.asyncio
-async def test_chatops_testardlq_com_support_key_retorna_202(async_client: AsyncClient, monkeypatch):
+async def test_chatops_testardlq_com_support_key_retorna_202(
+    async_client: AsyncClient, monkeypatch
+):
     eventos_despachados = []
 
     async def mock_despachar_dlq(evento):

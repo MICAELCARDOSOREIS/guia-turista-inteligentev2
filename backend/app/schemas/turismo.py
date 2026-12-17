@@ -1,6 +1,7 @@
 """Schemas Pydantic v2 para cadastro de pontos turísticos e integração com n8n."""
 
 from typing import Annotated, Optional
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
@@ -9,15 +10,29 @@ class PontoTuristicoCreate(BaseModel):
 
     nome: Annotated[
         str,
-        Field(..., min_length=2, max_length=100, description="Nome do ponto turístico", examples=["Delta do Parnaíba"]),
+        Field(
+            ...,
+            min_length=2,
+            max_length=100,
+            description="Nome do ponto turístico",
+            examples=["Delta do Parnaíba"],
+        ),
     ]
     cidade: Annotated[
         str,
-        Field(..., min_length=2, max_length=100, description="Cidade onde o ponto está localizado", examples=["Parnaíba"]),
+        Field(
+            ...,
+            min_length=2,
+            max_length=100,
+            description="Cidade onde o ponto está localizado",
+            examples=["Parnaíba"],
+        ),
     ]
     uf: Annotated[
         str,
-        Field(..., min_length=2, max_length=2, description="Sigla da UF (2 letras)", examples=["PI"]),
+        Field(
+            ..., min_length=2, max_length=2, description="Sigla da UF (2 letras)", examples=["PI"]
+        ),
     ]
     latitude: Annotated[
         float,
@@ -29,7 +44,12 @@ class PontoTuristicoCreate(BaseModel):
     ]
     categoria: Annotated[
         str,
-        Field(default="Geral", max_length=50, description="Categoria do atrativo", examples=["Ecoturismo"]),
+        Field(
+            default="Geral",
+            max_length=50,
+            description="Categoria do atrativo",
+            examples=["Ecoturismo"],
+        ),
     ] = "Geral"
     descricao: Annotated[
         Optional[str],
@@ -41,9 +61,33 @@ class PontoTuristicoCreate(BaseModel):
     def validar_uf(cls, v: str) -> str:
         uf_upper = v.strip().upper()
         ufs_validas = {
-            "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO",
-            "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI",
-            "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO",
+            "AC",
+            "AL",
+            "AP",
+            "AM",
+            "BA",
+            "CE",
+            "DF",
+            "ES",
+            "GO",
+            "MA",
+            "MT",
+            "MS",
+            "MG",
+            "PA",
+            "PB",
+            "PR",
+            "PE",
+            "PI",
+            "RJ",
+            "RN",
+            "RS",
+            "RO",
+            "RR",
+            "SC",
+            "SP",
+            "SE",
+            "TO",
         }
         if uf_upper not in ufs_validas:
             raise ValueError(f"UF inválida: '{v}'. Forneça uma sigla válida de estado brasileiro.")

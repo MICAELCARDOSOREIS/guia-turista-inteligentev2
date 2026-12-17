@@ -1,4 +1,3 @@
-import React from 'react';
 
 export default function Toast({ toasts, onRemove }) {
   if (!toasts.length) return null;

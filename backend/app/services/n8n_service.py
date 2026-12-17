@@ -79,7 +79,17 @@ class N8NService:
         client: httpx.AsyncClient | None = None,
     ) -> bool:
         """Encaminha o roteiro finalizado para automação multicanal no n8n (WhatsApp e E-mail)."""
-        return await self._enviar_webhook(self.roteiro_webhook_url, dados_roteiro, client=client)
+        aceito = await self._enviar_webhook(self.roteiro_webhook_url, dados_roteiro, client=client)
+        if not aceito:
+            await self.notificar_falha_dlq(
+                {
+                    "origem": "despacho_roteiro",
+                    "erro": "Webhook de despacho não confirmou aceite; entrega desconhecida.",
+                    "roteiro_id": dados_roteiro.get("roteiro_id"),
+                },
+                client=client,
+            )
+        return aceito
 
     async def notificar_falha_dlq(
         self,

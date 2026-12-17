@@ -29,29 +29,36 @@ async def test_n8n_service_metodos_sucesso_e_falha():
     mock_resp_ok = MagicMock(status_code=200)
     mock_client_ok.post.return_value = mock_resp_ok
 
-    assert await service.disparar_webhook_ponto({"nome": "Sete Cidades"}, client=mock_client_ok) is True
+    assert (
+        await service.disparar_webhook_ponto({"nome": "Sete Cidades"}, client=mock_client_ok)
+        is True
+    )
     assert await service.despachar_roteiro({"canal": "email"}, client=mock_client_ok) is True
     assert await service.notificar_falha_dlq({"erro": "timeout"}, client=mock_client_ok) is True
     assert mock_client_ok.post.await_count == 3
 
     mock_client_timeout = AsyncMock(spec=httpx.AsyncClient)
     mock_client_timeout.post.side_effect = httpx.TimeoutException("timeout")
-    assert await service.notificar_falha_dlq({"erro": "timeout"}, client=mock_client_timeout) is False
+    assert (
+        await service.notificar_falha_dlq({"erro": "timeout"}, client=mock_client_timeout) is False
+    )
 
 
 def test_get_postos_municipio_piripiri(monkeypatch):
     async def mock_consultar(client, municipio, uf):
-        return [{
-            "codigo_simp": "teste",
-            "nome": "Posto de teste",
-            "tipo": "Posto de combustível (cadastro ANP)",
-            "cnpj": "12345678000199",
-            "razao_social": "POSTO DE TESTE",
-            "combustiveis": ["GASOLINA C COMUM"],
-            "municipio": municipio,
-            "uf": uf,
-            "fonte": "ANP",
-        }]
+        return [
+            {
+                "codigo_simp": "teste",
+                "nome": "Posto de teste",
+                "tipo": "Posto de combustível (cadastro ANP)",
+                "cnpj": "12345678000199",
+                "razao_social": "POSTO DE TESTE",
+                "combustiveis": ["GASOLINA C COMUM"],
+                "municipio": municipio,
+                "uf": uf,
+                "fonte": "ANP",
+            }
+        ]
 
     monkeypatch.setattr("app.routers.roteiros.consultar_postos_anp_municipio", mock_consultar)
     resp = client.get("/api/v1/roteiros/postos/municipio/Piripiri?uf=PI")

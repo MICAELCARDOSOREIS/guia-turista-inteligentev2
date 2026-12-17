@@ -4,6 +4,7 @@ import logging
 import uuid
 from datetime import datetime, timezone
 from typing import Annotated
+
 import httpx
 from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy import select
@@ -118,10 +119,14 @@ async def criar_ponto_turistico(
         else:
             webhook_despachado = False
             mensagem = f"n8n retornou status code inesperado: {resp.status_code}"
-            logger.warning("Falha ao entregar webhook n8n [%s]: status %s", webhook_url, resp.status_code)
+            logger.warning(
+                "Falha ao entregar webhook n8n [%s]: status %s", webhook_url, resp.status_code
+            )
     except httpx.TimeoutException:
         webhook_despachado = False
-        mensagem = "Timeout ao conectar com o n8n (o fluxo pode estar inativo ou demorou a responder)"
+        mensagem = (
+            "Timeout ao conectar com o n8n (o fluxo pode estar inativo ou demorou a responder)"
+        )
         logger.error("Timeout de conexão com o webhook n8n: %s", webhook_url)
     except Exception as exc:
         webhook_despachado = False

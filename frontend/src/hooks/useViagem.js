@@ -75,6 +75,7 @@ export function useViagem(userId, addToast, idioma = 'pt-BR') {
       setStreamingGuia(true);
       await consumirStreamGuiaSSE(
         {
+          roteiro_id: data.id,
           destino: data.destino,
           dias_estadia: parametros.dias_estadia,
           estilo_viagem: parametros.estilo_viagem,

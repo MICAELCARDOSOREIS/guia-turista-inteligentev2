@@ -1,5 +1,5 @@
 import { Map, Mail, MessageCircle } from 'lucide-react';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { despacharRoteiroApi, reportarErroDlqApi } from '../services/api';
 
 export default function BotoesControleViagem({

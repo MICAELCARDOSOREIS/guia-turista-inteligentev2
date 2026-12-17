@@ -1,7 +1,9 @@
 """Contratos Pydantic v2 estritos para roteiros turísticos, rotas e custos."""
 
 from typing import Annotated, Any, Literal
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
 from app.core.catalogo import ESTADOS_BRASIL, ESTADOS_NOMES
 
 
@@ -25,21 +27,44 @@ def _sanitizar_texto(texto: str) -> str:
 class RoteiroRequest(BaseModel):
     """Payload de entrada para o planejamento concorrente de viagem."""
 
-    origem_cidade: Annotated[str, Field(..., min_length=2, max_length=100, description="Município de partida")]
-    origem_uf: Annotated[str, Field(..., min_length=2, max_length=30, description="Sigla da UF de partida (ex: PI)")]
-    destino_cidade: Annotated[str, Field(..., min_length=2, max_length=100, description="Município de destino")]
-    destino_uf: Annotated[str, Field(..., min_length=2, max_length=30, description="Sigla da UF de destino (ex: PI)")]
-    tipo_propulsao: Annotated[Literal["combustao", "ev"], Field(default="combustao", description="Tipo do motor")] = "combustao"
-    consumo_medio: Annotated[float, Field(default=12.0, gt=0, le=50, description="Km/l ou Km/kWh")] = 12.0
-    capacidade_tanque_bateria: Annotated[float, Field(default=50.0, gt=0, le=200, description="Litros ou kWh")] = 50.0
-    preco_unidade_energia: Annotated[float, Field(default=5.89, gt=0, description="Preço por litro ou kWh")] = 5.89
-    dias_estadia: Annotated[int, Field(default=3, ge=1, le=5, description="Dias planejados (1 a 5)")] = 3
+    origem_cidade: Annotated[
+        str, Field(..., min_length=2, max_length=100, description="Município de partida")
+    ]
+    origem_uf: Annotated[
+        str, Field(..., min_length=2, max_length=30, description="Sigla da UF de partida (ex: PI)")
+    ]
+    destino_cidade: Annotated[
+        str, Field(..., min_length=2, max_length=100, description="Município de destino")
+    ]
+    destino_uf: Annotated[
+        str, Field(..., min_length=2, max_length=30, description="Sigla da UF de destino (ex: PI)")
+    ]
+    tipo_propulsao: Annotated[
+        Literal["combustao", "ev"], Field(default="combustao", description="Tipo do motor")
+    ] = "combustao"
+    consumo_medio: Annotated[
+        float, Field(default=12.0, gt=0, le=50, description="Km/l ou Km/kWh")
+    ] = 12.0
+    capacidade_tanque_bateria: Annotated[
+        float, Field(default=50.0, gt=0, le=200, description="Litros ou kWh")
+    ] = 50.0
+    preco_unidade_energia: Annotated[
+        float, Field(default=5.89, gt=0, description="Preço por litro ou kWh")
+    ] = 5.89
+    dias_estadia: Annotated[
+        int, Field(default=3, ge=1, le=5, description="Dias planejados (1 a 5)")
+    ] = 3
     estilo_viagem: Annotated[
         Literal["Cultural", "Gastronômico", "Ecoturismo", "Família", "Romântico"],
         Field(default="Cultural", description="Perfil do viajante"),
     ] = "Cultural"
-    preferencia_rota: Annotated[Literal["tempo", "economia"], Field(default="tempo", description="Critério de rota")] = "tempo"
-    idioma: Annotated[str | None, Field(default=None, max_length=30, description="Idioma preferido (ex: pt-BR, en, es)")] = None
+    preferencia_rota: Annotated[
+        Literal["tempo", "economia"], Field(default="tempo", description="Critério de rota")
+    ] = "tempo"
+    idioma: Annotated[
+        str | None,
+        Field(default=None, max_length=30, description="Idioma preferido (ex: pt-BR, en, es)"),
+    ] = None
 
     @field_validator("origem_uf", "destino_uf", mode="before")
     @classmethod
@@ -70,6 +95,7 @@ class MapaRotaRequest(BaseModel):
 
 
 class GuiaStreamRequest(BaseModel):
+    roteiro_id: str | None = None
     destino: Annotated[str, Field(..., min_length=2)]
     dias_estadia: Annotated[int, Field(default=3, ge=1, le=5)] = 3
     estilo_viagem: str = "Cultural"

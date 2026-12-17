@@ -38,36 +38,44 @@ def test_validacao_uf_invalida_planejar_e_turismo(client: TestClient, uf_invalid
     assert res_ponto.status_code == 422
 
 
-@pytest.mark.parametrize("distancia_invalida", [0, 0.0, -1, -150.5])
-def test_validacao_query_distancia_km_menor_ou_igual_zero_gpx(
-    client: TestClient, distancia_invalida: float
-):
-    res = client.get(
-        "/api/v1/roteiros/exportar/gpx",
-        params={"origem": "Teresina", "destino": "Piripiri", "distancia_km": distancia_invalida},
-    )
+def test_validacao_query_roteiro_id_invalido_gpx(client: TestClient):
+    res = client.get("/api/v1/roteiros/exportar/gpx", params={"roteiro_id": ""})
+    assert res.status_code == 422
+
+    res = client.get("/api/v1/roteiros/exportar/gpx")
     assert res.status_code == 422
 
 
 @pytest.mark.parametrize(
-    "origem,destino,distancia_km",
+    "roteiro_id,coords",
     [
-        ("Teresina", "Piripiri", 160.0),
-        ("Piripiri", "Parnaiba", 175.5),
+        ("gpx-1", [[-42.8016, -5.0892], [-41.7769, -4.2733]]),
+        ("gpx-2", [[-41.7769, -4.2733], [-41.7766, -2.9038]]),
     ],
 )
 def test_exportar_gpx_com_query_valida_retorna_200(
-    client: TestClient, origem: str, destino: str, distancia_km: float
+    client: TestClient, session, criar_roteiro, roteiro_id: str, coords
 ):
-    res = client.get(
-        "/api/v1/roteiros/exportar/gpx",
-        params={"origem": origem, "destino": destino, "distancia_km": distancia_km},
-    )
+    from sqlalchemy import select
+
+    from app.models import Roteiro
+
+    criar_roteiro(client, roteiro_id)
+    roteiro = session.scalar(select(Roteiro).where(Roteiro.codigo == roteiro_id))
+    roteiro.dados = {**(roteiro.dados or {}), "rota": {"coordinates": coords}}
+    session.commit()
+
+    res = client.get("/api/v1/roteiros/exportar/gpx", params={"roteiro_id": roteiro_id})
     assert res.status_code == 200
     assert "application/gpx+xml" in res.headers["content-type"]
 
 
-@pytest.mark.parametrize("roteiro_id_curto", ["",])
+@pytest.mark.parametrize(
+    "roteiro_id_curto",
+    [
+        "",
+    ],
+)
 def test_validacao_query_roteiro_id_curto_compartilhar(client: TestClient, roteiro_id_curto: str):
     res = client.post(
         "/api/v1/roteiros/compartilhar",

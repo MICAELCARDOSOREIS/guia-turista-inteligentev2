@@ -3,8 +3,10 @@
 import asyncio
 import json
 import logging
-from typing import AsyncGenerator, Any
+from typing import Any, AsyncGenerator
+
 import httpx
+
 from app.core.config import get_settings
 
 logger = logging.getLogger("app.services.gemini")
@@ -145,7 +147,7 @@ def _montar_guia_deterministico(
         f"🗓️ **Roteiro Sugerido ({dias_estadia} dia{'s' if dias_estadia > 1 else ''}):**\n",
         f"• **Manhã:** Inicie explorando com calma {atr1} aproveitando a temperatura mais fresca da alvorada.\n",
         f"• **Tarde:** Visite {atr2} com parada estratégica para sombra e fotos panorâmicas do percurso.\n",
-        f"• **Noite:** Desfrute da culinária boêmia e passeios iluminados nos pólos culturais da cidade.\n\n",
+        "• **Noite:** Desfrute da culinária boêmia e passeios iluminados nos pólos culturais da cidade.\n\n",
         f"🍲 **Tradições Gastronômicas:** Saboreie {pratos} nos restaurantes tradicionais da região.\n\n",
         f"☀️ **Orientações & Clima ({temp}°C, {cond}):** Vista roupas leves com proteção solar e hidrate-se com frequência durante os deslocamentos rodoviários.\n",
     ]
@@ -206,39 +208,47 @@ async def gerar_guia_ia_stream_async(
                                 emitiu_texto = True
                                 yield texto_chunk
                         if emitiu_texto:
-                            diagnostico.update({
-                                "provedor": "gemini",
-                                "modelo": settings.GEMINI_MODEL,
-                                "status": "online",
-                                "idioma": codigo_idioma,
-                            })
+                            diagnostico.update(
+                                {
+                                    "provedor": "gemini",
+                                    "modelo": settings.GEMINI_MODEL,
+                                    "status": "online",
+                                    "idioma": codigo_idioma,
+                                }
+                            )
                             return
                     else:
                         motivo_fallback = f"http_{response.status_code}"
-                        logger.warning("Gemini stream retornou status HTTP %s.", response.status_code)
+                        logger.warning(
+                            "Gemini stream retornou status HTTP %s.", response.status_code
+                        )
         except (httpx.HTTPError, ValueError) as exc:
             motivo_fallback = "falha_de_rede_ou_resposta"
             logger.warning("Falha no stream Gemini (%s).", type(exc).__name__)
 
         if emitiu_texto:
-            diagnostico.update({
-                "provedor": "gemini",
-                "modelo": settings.GEMINI_MODEL,
-                "status": "resposta_parcial",
-                "motivo": motivo_fallback,
-                "idioma": codigo_idioma,
-            })
+            diagnostico.update(
+                {
+                    "provedor": "gemini",
+                    "modelo": settings.GEMINI_MODEL,
+                    "status": "resposta_parcial",
+                    "motivo": motivo_fallback,
+                    "idioma": codigo_idioma,
+                }
+            )
             return
         if motivo_fallback == "chave_nao_configurada":
             motivo_fallback = "resposta_vazia"
 
-    diagnostico.update({
-        "provedor": "local",
-        "modelo": "gerador_local",
-        "status": "contingencia",
-        "motivo": motivo_fallback,
-        "idioma": codigo_idioma,
-    })
+    diagnostico.update(
+        {
+            "provedor": "local",
+            "modelo": "gerador_local",
+            "status": "contingencia",
+            "motivo": motivo_fallback,
+            "idioma": codigo_idioma,
+        }
+    )
     paragrafos = _montar_guia_deterministico(
         destino, dias_estadia, estilo_viagem, clima, atr, gas, idioma=codigo_idioma
     )
@@ -273,10 +283,12 @@ async def gerar_guia_ia_async(
         chunks.append(chunk)
 
     texto = "".join(chunks)
-    diagnostico.update({
-        "tokens_estimados": len(texto.split()),
-        "idioma": codigo_idioma,
-    })
+    diagnostico.update(
+        {
+            "tokens_estimados": len(texto.split()),
+            "idioma": codigo_idioma,
+        }
+    )
     return texto, diagnostico
 
 
@@ -294,24 +306,24 @@ def _montar_resposta_chat_deterministica(
     if codigo_idioma == "en":
         return (
             f"For {destino} with a **{ritmo_viagem}** pace and traveling **{acompanhantes}**, "
-            f"here is a tailored suggestion for \"{mensagem}\": prioritize nearby local landmarks with comfortable breaks "
+            f'here is a tailored suggestion for "{mensagem}": prioritize nearby local landmarks with comfortable breaks '
             f"and include {pratos} in your dining stops."
         )
     if codigo_idioma == "es":
         return (
             f"Para {destino} con un ritmo **{ritmo_viagem}** y viajando **{acompanhantes}**, "
-            f"ante tu consulta \"{mensagem}\": te recomiendo priorizar los patrimonios locales con pausas cómodas "
+            f'ante tu consulta "{mensagem}": te recomiendo priorizar los patrimonios locales con pausas cómodas '
             f"e incluir {pratos} en tus paradas gastronómicas."
         )
     if codigo_idioma == "fr":
         return (
             f"Pour {destino} avec un rythme **{ritmo_viagem}** et en voyageant **{acompanhantes}**, "
-            f"concernant \"{mensagem}\" : privilégiez les sites patrimoniaux locaux avec des pauses confortables "
+            f'concernant "{mensagem}" : privilégiez les sites patrimoniaux locaux avec des pauses confortables '
             f"et savourez {pratos} lors de vos haltes."
         )
     return (
         f"Para {destino} no ritmo **{ritmo_viagem}** e com perfil **{acompanhantes}**, "
-        f"sobre \"{mensagem}\": recomendo priorizar os patrimônios locais com pausas estratégicas "
+        f'sobre "{mensagem}": recomendo priorizar os patrimônios locais com pausas estratégicas '
         f"e incluir {pratos} nas paradas gastronômicas do percurso."
     )
 
@@ -335,8 +347,7 @@ async def conversar_guia_ia_async(
         try:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.GEMINI_MODEL}:generateContent?key={settings.GEMINI_API_KEY}"
             resumo_hist = "\n".join(
-                f"{item.get('role', 'user')}: {item.get('content', '')}"
-                for item in hist[-6:]
+                f"{item.get('role', 'user')}: {item.get('content', '')}" for item in hist[-6:]
             )
             prompt_chat = (
                 f"{SYSTEM_PROMPT}\n{_instrucao_idioma(codigo_idioma)}\n"

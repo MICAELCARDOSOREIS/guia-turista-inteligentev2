@@ -1,7 +1,9 @@
 """Serviço de cálculo de despesas de combustível/energia, pedágios e rateio entre passageiros."""
 
 from typing import Any
+
 from app.core.catalogo import TARIFAS_PEDAGIO_UF
+
 
 def calcular_custos_viagem(
     distancia_km: float,

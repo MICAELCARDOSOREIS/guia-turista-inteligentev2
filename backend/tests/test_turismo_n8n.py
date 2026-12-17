@@ -14,7 +14,7 @@ def test_criar_ponto_turistico_sucesso(client: TestClient):
         "latitude": -5.3114,
         "longitude": -41.6917,
         "categoria": "Ecoturismo",
-        "descricao": "Cânion geológico deslumbrante no semiárido piauiense."
+        "descricao": "Cânion geológico deslumbrante no semiárido piauiense.",
     }
 
     mock_response = httpx.Response(status_code=200, json={"message": "Workflow started"})
@@ -37,7 +37,7 @@ def test_criar_ponto_turistico_uf_invalida(client: TestClient):
         "cidade": "Cidade X",
         "uf": "XX",  # UF inexistente
         "latitude": -5.0,
-        "longitude": -40.0
+        "longitude": -40.0,
     }
     response = client.post("/turismo/pontos", json=payload)
     assert response.status_code == 422
@@ -51,7 +51,7 @@ def test_criar_ponto_turistico_resiliencia_webhook_timeout(client: TestClient):
         "uf": "PI",
         "latitude": -9.0436,
         "longitude": -42.6983,
-        "categoria": "Arqueologia"
+        "categoria": "Arqueologia",
     }
 
     with patch("httpx.AsyncClient.post", side_effect=httpx.TimeoutException("Timeout n8n")):

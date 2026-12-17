@@ -1,9 +1,13 @@
 """Serviço assíncrono de geocodificação e meteorologia via Open-Meteo."""
 
+import unicodedata
 from typing import Any
+
 import httpx
+from fastapi import HTTPException
+
+from app.core.catalogo import ESTADOS_NOMES
 from app.core.config import get_settings
-from app.core.catalogo import DESTINOS_CATALOGO, ESTADOS_NOMES
 
 settings = get_settings()
 
@@ -20,46 +24,54 @@ COORDENADAS_FALLBACK = {
     "brasilia": (-15.7975, -47.8919, "Brasília - DF"),
 }
 
+
 async def buscar_coordenadas_async(
     client: httpx.AsyncClient, cidade: str, uf: str = ""
 ) -> tuple[float, float, str]:
     """Consulta geocodificação na Open-Meteo com filtro Brasil e fallback resiliente."""
-    chave = cidade.strip().lower()
-    if chave in COORDENADAS_FALLBACK:
+    chave = "".join(
+        c
+        for c in unicodedata.normalize("NFD", cidade.strip().lower())
+        if not unicodedata.combining(c)
+    )
+    if chave in COORDENADAS_FALLBACK and (
+        not uf or COORDENADAS_FALLBACK[chave][2].endswith(uf.upper())
+    ):
         lat, lon, nome = COORDENADAS_FALLBACK[chave]
         return lat, lon, nome
 
     url = f"{settings.OPEN_METEO_GEO_URL}/search"
-    params = {"name": cidade, "count": 1, "language": "pt", "country_codes": "BR"}
+    params = {"name": cidade, "count": 100, "language": "pt", "country_codes": "BR"}
 
     try:
         resp = await client.get(url, params=params, timeout=4.0)
         if resp.status_code == 200:
             dados = resp.json()
-            if dados.get("results"):
-                res = dados["results"][0]
-                lat = float(res["latitude"])
-                lon = float(res["longitude"])
-                admin1 = res.get("admin1", uf)
-                sigla = ESTADOS_NOMES.get(admin1.lower(), uf.upper() or "BR")
-                nome_formatado = f"{res.get('name', cidade)} - {sigla}"
-                return lat, lon, nome_formatado
+            for res in dados.get("results", []):
+                sigla = ESTADOS_NOMES.get(res.get("admin1", "").lower(), "")
+                if uf and sigla != uf.upper():
+                    continue
+                return float(res["latitude"]), float(res["longitude"]), f"{res['name']} - {sigla}"
     except Exception:
         pass
 
     # Fallback determinístico
-    return -5.0892, -42.8016, f"{cidade.title()} - {uf.upper()}"
+    raise HTTPException(503, "Não foi possível confirmar as coordenadas da cidade e UF.")
 
 
-async def obter_clima_async(
-    client: httpx.AsyncClient, lat: float, lon: float
-) -> dict[str, Any]:
+async def obter_clima_async(client: httpx.AsyncClient, lat: float, lon: float) -> dict[str, Any]:
     """Obtém previsão meteorológica atual na Open-Meteo."""
     url = f"{settings.OPEN_METEO_BASE_URL}/forecast"
     params = {
         "latitude": lat,
         "longitude": lon,
-        "current": ["temperature_2m", "relative_humidity_2m", "apparent_temperature", "weather_code", "wind_speed_10m"],
+        "current": [
+            "temperature_2m",
+            "relative_humidity_2m",
+            "apparent_temperature",
+            "weather_code",
+            "wind_speed_10m",
+        ],
         "timezone": "America/Fortaleza",
     }
 
@@ -67,24 +79,18 @@ async def obter_clima_async(
         resp = await client.get(url, params=params, timeout=4.0)
         if resp.status_code == 200:
             dados = resp.json().get("current", {})
-            temp = dados.get("temperature_2m", 28.0)
-            sensacao = dados.get("apparent_temperature", 30.0)
-            umidade = dados.get("relative_humidity_2m", 65)
-            vento = dados.get("wind_speed_10m", 15.0)
+            temp = dados["temperature_2m"]
+            sensacao = dados["apparent_temperature"]
+            umidade = dados["relative_humidity_2m"]
+            vento = dados["wind_speed_10m"]
             return {
                 "temperatura": temp,
                 "sensacao_termica": sensacao,
                 "umidade": umidade,
                 "velocidade_vento": vento,
-                "condicao": "Ensolarado e ventoso" if vento > 12 else "Céu claro",
+                "condicao": f"Código meteorológico WMO {dados['weather_code']}",
             }
     except Exception:
         pass
 
-    return {
-        "temperatura": 29.0,
-        "sensacao_termica": 31.5,
-        "umidade": 60,
-        "velocidade_vento": 14.0,
-        "condicao": "Ensolarado com ventos litorâneos",
-    }
+    raise HTTPException(503, "Dados meteorológicos indisponíveis. Tente novamente mais tarde.")

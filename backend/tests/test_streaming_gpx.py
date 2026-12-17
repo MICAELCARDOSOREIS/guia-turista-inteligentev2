@@ -1,6 +1,9 @@
 import pytest
-from app.services.gpx_service import gerar_xml_gpx
+
 from app.services.gemini_service import gerar_guia_ia_stream_async
+from app.services.gpx_service import gerar_xml_gpx
+
+
 @pytest.mark.asyncio
 async def test_gerar_guia_stream():
     chunks = []
@@ -17,7 +20,8 @@ async def test_gerar_guia_stream():
     texto_completo = "".join(chunks)
     assert len(chunks) > 0
     assert "Parnaíba" in texto_completo
-    assert ("Manhã" in texto_completo or "Dia" in texto_completo)
+    assert "Manhã" in texto_completo or "Dia" in texto_completo
+
 
 def test_gerar_xml_gpx():
     coords = [(-42.8016, -5.0892), (-41.7766, -2.9038)]
@@ -25,4 +29,4 @@ def test_gerar_xml_gpx():
     assert '<?xml version="1.0" encoding="UTF-8"?>' in gpx
     assert '<gpx version="1.1"' in gpx
     assert '<trkpt lat="-5.0892" lon="-42.8016">' in gpx
-    assert '</gpx>' in gpx
+    assert "</gpx>" in gpx

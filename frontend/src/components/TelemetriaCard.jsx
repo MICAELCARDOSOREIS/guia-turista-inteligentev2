@@ -1,4 +1,3 @@
-import React from 'react';
 
 export default function TelemetriaCard({ telemetria }) {
   if (!telemetria) return null;

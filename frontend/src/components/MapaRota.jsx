@@ -1,5 +1,5 @@
 import { Route, Clock3, Fuel, MapPin, Mountain, Wallet, ChevronDown } from 'lucide-react';
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { calcularCustosApi } from '../services/api';

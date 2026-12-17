@@ -1,6 +1,7 @@
 """Model ORM para pontos turísticos cadastrados."""
 
 from datetime import datetime
+
 from sqlalchemy import DateTime, Float, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 

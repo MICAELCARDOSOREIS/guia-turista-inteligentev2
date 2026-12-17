@@ -1,15 +1,19 @@
 """Padrão Circuit Breaker para resiliência contra falhas em APIs externas."""
 
-import time
 import asyncio
-from typing import Callable, Any, Awaitable
+import time
+from typing import Any, Awaitable, Callable
+
 
 class CircuitBreakerOpenException(Exception):
     """Exceção levantada quando o circuito está aberto (serviço degradado)."""
+
     pass
+
 
 class CircuitBreaker:
     """Implementa os estados CLOSED, OPEN e HALF_OPEN com fallback seguro."""
+
     def __init__(
         self,
         nome: str = "default",
@@ -39,7 +43,11 @@ class CircuitBreaker:
                     self.estado = "HALF_OPEN"
                 else:
                     if fallback is not None:
-                        return fallback(*args, **kwargs) if not asyncio.iscoroutinefunction(fallback) else await fallback(*args, **kwargs)
+                        return (
+                            fallback(*args, **kwargs)
+                            if not asyncio.iscoroutinefunction(fallback)
+                            else await fallback(*args, **kwargs)
+                        )
                     raise CircuitBreakerOpenException(
                         f"Circuit breaker '{self.nome}' está ABERTO. Chamada interrompida imediatamente."
                     )
@@ -58,7 +66,11 @@ class CircuitBreaker:
                 if self.falhas_consecutivas >= self.falhas_maximas:
                     self.estado = "OPEN"
             if fallback is not None:
-                return fallback(*args, **kwargs) if not asyncio.iscoroutinefunction(fallback) else await fallback(*args, **kwargs)
+                return (
+                    fallback(*args, **kwargs)
+                    if not asyncio.iscoroutinefunction(fallback)
+                    else await fallback(*args, **kwargs)
+                )
             raise exc
 
     def get_status(self) -> dict[str, Any]:

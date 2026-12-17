@@ -1,8 +1,8 @@
 """Consulta de revendedores oficiais da ANP e cálculo de paradas estimadas."""
 
 import asyncio
-import math
 import logging
+import math
 from typing import Any
 
 import httpx
@@ -69,11 +69,15 @@ def _coordenada(valor: Any) -> float | None:
 def _formatar_posto_anp(registro: dict[str, Any]) -> dict[str, Any]:
     """Adapta somente os dados publicados pela API oficial da ANP."""
     produtos = registro.get("produtos")
-    combustiveis = sorted({
-        item["produto"].strip()
-        for item in produtos or []
-        if isinstance(item, dict) and isinstance(item.get("produto"), str) and item["produto"].strip()
-    })
+    combustiveis = sorted(
+        {
+            item["produto"].strip()
+            for item in produtos or []
+            if isinstance(item, dict)
+            and isinstance(item.get("produto"), str)
+            and item["produto"].strip()
+        }
+    )
     latitude = _coordenada(registro.get("latitude"))
     longitude = _coordenada(registro.get("longitude"))
     return {
@@ -141,7 +145,9 @@ async def _consultar_registros_anp(
         try:
             total_paginas = max(1, int(paginacao.get("totalPagina", 1)))
         except (TypeError, ValueError) as exc:
-            raise ANPServiceUnavailable("Número de páginas inválido na resposta da API da ANP.") from exc
+            raise ANPServiceUnavailable(
+                "Número de páginas inválido na resposta da API da ANP."
+            ) from exc
 
     if total_paginas > 1:
         paginas_restantes = await asyncio.gather(
@@ -230,10 +236,10 @@ async def consultar_postos_anp_rota(
     if not ufs:
         return []
 
-    consultas = await asyncio.gather(
-        *(consultar_postos_anp_uf(client, uf) for uf in ufs)
-    )
-    candidatos = {posto["cnpj"]: posto for pagina in consultas for posto in pagina if posto.get("cnpj")}
+    consultas = await asyncio.gather(*(consultar_postos_anp_uf(client, uf) for uf in ufs))
+    candidatos = {
+        posto["cnpj"]: posto for pagina in consultas for posto in pagina if posto.get("cnpj")
+    }
     resultado = []
     for posto in candidatos.values():
         if posto["lat"] is None or posto["lon"] is None:
@@ -261,7 +267,11 @@ def calcular_paradas_autonomia(
     limite_seguro_km = max(autonomia_nominal_km * 0.82, 100.0)
     paradas: list[dict[str, Any]] = []
     tempo_medio = 35 if tipo_propulsao == "ev" else 15
-    tipo_label = "Ponto de recarga planejado" if tipo_propulsao == "ev" else "Parada de abastecimento planejada"
+    tipo_label = (
+        "Ponto de recarga planejado"
+        if tipo_propulsao == "ev"
+        else "Parada de abastecimento planejada"
+    )
     postos_rota = postos_anp or []
 
     km_acumulado = limite_seguro_km
@@ -279,31 +289,35 @@ def calcular_paradas_autonomia(
         # A ANP não cadastra eletropostos; não associe esses pontos a revendedores de combustível.
         posto_escolhido = None
         menor_dist = float("inf")
-        for p in (postos_rota if tipo_propulsao == "combustao" else []):
+        for p in postos_rota if tipo_propulsao == "combustao" else []:
             d = _distancia_haversine_km(lat_p, lon_p, p["lat"], p["lon"])
             if d < menor_dist:
                 menor_dist = d
                 posto_escolhido = p
 
         if posto_escolhido and menor_dist <= 25.0:
-            paradas.append({
-                **posto_escolhido,
-                "km_parada": round(km_acumulado, 1),
-                "nome": posto_escolhido["nome"],
-                "tempo_estimado_min": tempo_medio,
-                "reserva_restante_pct": 18,
-            })
+            paradas.append(
+                {
+                    **posto_escolhido,
+                    "km_parada": round(km_acumulado, 1),
+                    "nome": posto_escolhido["nome"],
+                    "tempo_estimado_min": tempo_medio,
+                    "reserva_restante_pct": 18,
+                }
+            )
         else:
-            paradas.append({
-                "km_parada": round(km_acumulado, 1),
-                "nome": tipo_label,
-                "tipo": tipo_label,
-                "lat": round(lat_p, 5),
-                "lon": round(lon_p, 5),
-                "tempo_estimado_min": tempo_medio,
-                "reserva_restante_pct": 18,
-                "fonte": "estimativa_de_rota",
-            })
+            paradas.append(
+                {
+                    "km_parada": round(km_acumulado, 1),
+                    "nome": tipo_label,
+                    "tipo": tipo_label,
+                    "lat": round(lat_p, 5),
+                    "lon": round(lon_p, 5),
+                    "tempo_estimado_min": tempo_medio,
+                    "reserva_restante_pct": 18,
+                    "fonte": "estimativa_de_rota",
+                }
+            )
 
         km_acumulado += limite_seguro_km
 

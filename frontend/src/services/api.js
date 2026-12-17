@@ -161,6 +161,7 @@ export async function consumirStreamGuiaSSE(payload, onChunk, onDone, onError, i
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + sessaoAtual()?.token,
         'Accept-Language': idiomaReq,
       },
       body: JSON.stringify({ ...payload, idioma: idiomaReq }),
@@ -184,22 +185,22 @@ export async function consumirStreamGuiaSSE(payload, onChunk, onDone, onError, i
 
       for (const linha of linhas) {
         if (linha.startsWith('data: ')) {
-          try {
+          {
             const parsed = JSON.parse(linha.substring(6));
+            if (parsed.error) throw new Error(parsed.error);
             if (parsed.chunk) {
               onChunk(parsed.chunk);
             }
             if (parsed.done) {
+              await reader.cancel();
               onDone(parsed.diagnostico_ia);
               return;
             }
-          } catch (_) {
-            // fragmento parcial
           }
         }
       }
     }
-    onDone();
+    throw new Error("Conexão interrompida antes de concluir o guia.");
   } catch (err) {
     if (onError) onError(err);
   }

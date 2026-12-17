@@ -1,7 +1,9 @@
 import pytest
 from pydantic import ValidationError
-from app.schemas.roteiros import RoteiroRequest, CustosRequest, GuiaStreamRequest
-from app.schemas.auth import TokenGoogleRequest, UsuarioPerfil
+
+from app.schemas.auth import UsuarioPerfil
+from app.schemas.roteiros import CustosRequest, RoteiroRequest
+
 
 def test_roteiro_request_valid():
     req = RoteiroRequest(
@@ -21,6 +23,7 @@ def test_roteiro_request_valid():
     assert req.origem_cidade == "Teresina"
     assert req.dias_estadia == 3
 
+
 def test_roteiro_request_invalid_uf():
     with pytest.raises(ValidationError):
         RoteiroRequest(
@@ -34,6 +37,7 @@ def test_roteiro_request_invalid_uf():
             preco_unidade_energia=5.0,
         )
 
+
 def test_custos_request_validation():
     req = CustosRequest(
         distancia_km=340.5,
@@ -42,9 +46,10 @@ def test_custos_request_validation():
         preco_unidade=0.85,
         uf_origem="PI",
         uf_destino="CE",
-        num_passageiros=4
+        num_passageiros=4,
     )
     assert req.num_passageiros == 4
+
 
 def test_custos_request_invalid_passageiros():
     with pytest.raises(ValidationError):
@@ -55,8 +60,9 @@ def test_custos_request_invalid_passageiros():
             preco_unidade=5.0,
             uf_origem="PI",
             uf_destino="PI",
-            num_passageiros=0  # mínimo 1
+            num_passageiros=0,  # mínimo 1
         )
+
 
 def test_usuario_perfil():
     perfil = UsuarioPerfil(
