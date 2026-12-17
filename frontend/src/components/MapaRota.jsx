@@ -248,6 +248,10 @@ export default function MapaRota({
   const diagnosticoAnp = roteiro.diagnostico_anp;
   const veiculoEletrico = custos?.tipo_propulsao === 'ev';
   const resumo = resumoParadas(paradas, roteiro.destino);
+  const posto = recomendacao?.posto;
+  const oficial = recomendacao?.tipo === 'oficial';
+  const recolherAviso = oficial && postosAnp > 0 && diagnosticoAnp?.status === 'consultado' && !veiculoEletrico;
+  const combustiveis = Array.isArray(posto?.combustiveis) ? posto.combustiveis : [];
   const aviso = avisoAnp({
     destino: roteiro.destino,
     origem: roteiro.origem,
@@ -255,7 +259,7 @@ export default function MapaRota({
     postosAnp: listaPostosAnp,
     paradas,
     veiculoEletrico,
-    recomendacao,
+    recomendacao: recolherAviso ? null : recomendacao,
   });
   return (
     <div className="card route-box">
@@ -287,29 +291,41 @@ export default function MapaRota({
         )}
       </div>
       <div ref={mapRef} className="map-container" role="region" aria-label="Mapa do trajeto" />
-      {recomendacao?.posto && (
+      {posto && (
         <div className="posto-recomendado" role="status">
-          <span className="posto-recomendado-icone" aria-hidden="true">★</span>
-          <div>
-            <strong>Posto recomendado no mapa</strong>
-            <p>{recomendacao.posto.nome || recomendacao.posto.razao_social || 'Parada sugerida'}</p>
-            <small>
-              {localidadePosto(recomendacao.posto)}
-              {Number.isFinite(Number(recomendacao.posto.km_parada))
-                ? ` · km ${Number(recomendacao.posto.km_parada).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}`
-                : ''}
-              {recomendacao.posto.endereco ? ` · ${recomendacao.posto.endereco}` : ''}
-              {Array.isArray(recomendacao.posto.combustiveis) && recomendacao.posto.combustiveis.length
-                ? ` · ${recomendacao.posto.combustiveis.join(', ')}`
-                : ''}
-            </small>
-            {recomendacao.tipo === 'estimado' && (
-              <small>Ponto estimado pela autonomia do veículo; confirme no local.</small>
-            )}
-          </div>
+          <strong>
+            <span className="posto-recomendado-icone" aria-hidden="true">★</span>
+            {oficial ? 'Posto recomendado no mapa' : 'Parada estimada'}
+          </strong>
+          <p>{posto.nome || posto.razao_social || 'Parada sugerida'}</p>
+          <small>
+            {localidadePosto(posto)}
+            {posto.km_parada != null && Number.isFinite(Number(posto.km_parada))
+              ? ` · km ${Number(posto.km_parada).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} da rota`
+              : ''}
+          </small>
+          {posto.endereco && <small>{posto.endereco}</small>}
+          {oficial ? (
+            <small>Perto do meio do trajeto. Confirme o horário antes de sair.</small>
+          ) : (
+            <small>Estimativa de autonomia. Confirme a disponibilidade no local.</small>
+          )}
+          {combustiveis.length > 0 && (
+            <details>
+              <summary>Combustíveis ({combustiveis.length})</summary>
+              <ul>
+                {combustiveis.map((item, i) => <li key={i}>{item}</li>)}
+              </ul>
+            </details>
+          )}
         </div>
       )}
-      {diagnosticoAnp && <small role="status">{aviso}</small>}
+      {diagnosticoAnp && (recolherAviso ? (
+        <details className="route-info">
+          <summary>Sobre os dados da ANP</summary>
+          <small>{aviso}</small>
+        </details>
+      ) : <small role="status">{aviso}</small>)}
       <BotoesControleViagem
         roteiro={roteiro}
         userId={userId}

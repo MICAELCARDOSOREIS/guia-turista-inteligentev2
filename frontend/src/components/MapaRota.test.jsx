@@ -183,6 +183,7 @@ describe('Componente MapaRota', () => {
         {
           ...ROTEIRO_MOCK.paradas_recarga[0],
           nome: 'POSTO DELTA LTDA',
+          combustiveis: ['Gasolina comum', 'Etanol'],
           municipio: 'Parnaíba',
           uf: 'PI',
         },
@@ -192,13 +193,17 @@ describe('Componente MapaRota', () => {
     render(<MapaRota roteiro={roteiroComPosto} userId="usr_teste" />);
     await waitFor(() => expect(bindPopupMock).toHaveBeenCalled());
 
-    const aviso = screen.getAllByRole('status').map((el) => el.textContent).join(' ');
-    expect(aviso).toMatch(/Entre Teresina - PI e Parnaíba - PI/i);
-    expect(aviso).toMatch(/1 posto oficial/i);
-    expect(aviso).toMatch(/Parnaíba\/PI/);
-    expect(aviso).toMatch(/Sugestão do guia: POSTO DELTA LTDA/);
-    expect(aviso).toMatch(/perto do meio do trajeto/);
-    expect(aviso).toMatch(/não inclui avaliações/i);
+    const dados = screen.getByText('Sobre os dados da ANP').closest('details');
+    expect(dados.open).toBe(false);
+    expect(dados.textContent).toMatch(/1 posto oficial/i);
+    expect(dados.textContent).toMatch(/não inclui avaliações/i);
+    expect(dados.textContent).not.toContain('POSTO DELTA LTDA');
+    expect(screen.getByText(/perto do meio do trajeto/i)).toBeDefined();
+    const lista = screen.getByText('Combustíveis (2)');
+    expect(lista.closest('details').open).toBe(false);
+    lista.click();
+    expect(lista.closest('details').open).toBe(true);
+    expect(screen.getByText('Gasolina comum')).toBeDefined();
 
     const recomendado = markerMock.mock.calls.find(
       ([, options]) => options.title?.startsWith('Posto recomendado:'),
