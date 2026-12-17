@@ -1,5 +1,6 @@
 """Serviço assíncrono de topografia, perfil de elevação e penalização altimétrica."""
 
+import logging
 from typing import Any
 
 import httpx
@@ -8,6 +9,7 @@ from fastapi import HTTPException
 from app.core.config import get_settings
 
 settings = get_settings()
+logger = logging.getLogger("guia_turista.altimetria")
 
 
 def calcular_penalizacao_altimetrica(ganho_elevacao_m: float, distancia_km: float) -> float:
@@ -21,39 +23,68 @@ def calcular_penalizacao_altimetrica(ganho_elevacao_m: float, distancia_km: floa
     return round(penalidade, 1)
 
 
-async def obter_perfil_altimetrico_async(
-    client: httpx.AsyncClient, coordinates: list[list[float]], distancia_km: float
-) -> dict[str, Any]:
-    """Consulta ou projeta o perfil topográfico da rota."""
-    # Amostramos até 15 pontos representativos
-    passo = max(len(coordinates) // 12, 1)
-    amostras = coordinates[::passo][:12]
-
-    alturas: list[dict[str, float]] = []
-
-    # Se tivermos pontos, podemos tentar a Open-Elevation
+async def _consultar_open_elevation(
+    client: httpx.AsyncClient, amostras: list[list[float]]
+) -> tuple[list[float] | None, str | None]:
+    """Consulta o provedor principal de elevação."""
     url = f"{settings.OPEN_ELEVATION_BASE_URL}/lookup"
     payload = {"locations": [{"latitude": pt[1], "longitude": pt[0]} for pt in amostras]}
 
     try:
         resp = await client.post(url, json=payload, timeout=3.5)
         if resp.status_code == 200:
-            results = resp.json().get("results", [])
-            for idx, res in enumerate(results):
-                dist_ponto = round((idx / max(len(results) - 1, 1)) * distancia_km, 1)
-                alturas.append(
-                    {
-                        "km": dist_ponto,
-                        "elevacao": float(res["elevation"]),
-                    }
-                )
-    except Exception:
-        pass
+            resultados = resp.json().get("results", [])
+            if len(resultados) == len(amostras):
+                return [float(item["elevation"]) for item in resultados], "open-elevation"
+    except Exception as exc:
+        logger.warning("Open-Elevation indisponível: %s", exc)
+    return None, None
 
-    if not alturas or len(alturas) != len(amostras):
+
+async def _consultar_open_meteo(
+    client: httpx.AsyncClient, amostras: list[list[float]]
+) -> tuple[list[float] | None, str | None]:
+    """Consulta provedor alternativo de elevação quando o principal falha."""
+    url = f"{settings.OPEN_METEO_BASE_URL}/elevation"
+    params = {
+        "latitude": ",".join(str(pt[1]) for pt in amostras),
+        "longitude": ",".join(str(pt[0]) for pt in amostras),
+    }
+
+    try:
+        resp = await client.get(url, params=params, timeout=4.0)
+        if resp.status_code == 200:
+            elevacoes = resp.json().get("elevation", [])
+            if len(elevacoes) == len(amostras):
+                return [float(valor) for valor in elevacoes], "open-meteo"
+    except Exception as exc:
+        logger.warning("Open-Meteo Elevation indisponível: %s", exc)
+    return None, None
+
+
+async def obter_perfil_altimetrico_async(
+    client: httpx.AsyncClient, coordinates: list[list[float]], distancia_km: float
+) -> dict[str, Any]:
+    """Obtém o perfil topográfico da rota, com fallback entre provedores reais."""
+    # Amostramos até 15 pontos representativos
+    passo = max(len(coordinates) // 12, 1)
+    amostras = coordinates[::passo][:12]
+
+    if not amostras:
         raise HTTPException(503, "Perfil altimétrico indisponível. Tente novamente mais tarde.")
 
-    valores_elev = [p["elevacao"] for p in alturas]
+    valores_elev, fonte = await _consultar_open_elevation(client, amostras)
+    if valores_elev is None:
+        valores_elev, fonte = await _consultar_open_meteo(client, amostras)
+
+    if not valores_elev:
+        raise HTTPException(503, "Perfil altimétrico indisponível. Tente novamente mais tarde.")
+
+    alturas: list[dict[str, float]] = []
+    for indice, elevacao in enumerate(valores_elev):
+        dist_ponto = round((indice / max(len(valores_elev) - 1, 1)) * distancia_km, 1)
+        alturas.append({"km": dist_ponto, "elevacao": elevacao})
+
     alt_max = max(valores_elev)
     alt_min = min(valores_elev)
 
@@ -79,4 +110,6 @@ async def obter_perfil_altimetrico_async(
         "desnivel_liquido_m": desnivel_liquido,
         "penalizacao_consumo_pct": penalizacao,
         "perfil": alturas,
+        "fonte": fonte,
+        "medicao_confirmada": True,
     }

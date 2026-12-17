@@ -25,6 +25,21 @@ async def test_indisponibilidade_nao_inventa_dados():
 
 
 @pytest.mark.asyncio
+async def test_altimetria_usa_provedor_alternativo_quando_principal_falha():
+    def responder(request):
+        if request.url.path.endswith("/lookup"):
+            return httpx.Response(503)
+        return httpx.Response(200, json={"elevation": [80.0, 120.0]})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(responder)) as client:
+        perfil = await obter_perfil_altimetrico_async(client, [[-35, -8], [-35, -5]], 300)
+
+    assert perfil["fonte"] == "open-meteo"
+    assert perfil["medicao_confirmada"] is True
+    assert [ponto["elevacao"] for ponto in perfil["perfil"]] == [80.0, 120.0]
+
+
+@pytest.mark.asyncio
 async def test_catalogo_respeita_uf():
     async with httpx.AsyncClient(
         transport=httpx.MockTransport(lambda request: httpx.Response(200, json={"results": []}))
