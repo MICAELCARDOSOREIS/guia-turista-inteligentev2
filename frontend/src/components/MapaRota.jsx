@@ -221,6 +221,7 @@ export default function MapaRota({
   const paradas = roteiro.paradas_recarga?.length || 0;
   const desnivel = altimetria?.desnivel_liquido_m;
   const diagnosticoAnp = roteiro.diagnostico_anp;
+  const veiculoEletrico = custos?.tipo_propulsao === 'ev';
   return (
     <div className="card route-box">
       <div className="metrics">
@@ -250,7 +251,9 @@ export default function MapaRota({
           {diagnosticoAnp.status === 'indisponivel'
             ? 'Consulta à API oficial da ANP indisponível. Paradas estimadas não indicam estabelecimentos reais.'
             : diagnosticoAnp.status === 'consultado'
-              ? 'Consulta à ANP concluída para os municípios de origem e destino. A base não inclui avaliações nem pontos de recarga elétrica.'
+              ? veiculoEletrico
+                ? 'Consulta à ANP concluída para os municípios de origem e destino. A base não inclui avaliações nem dados de eletropostos.'
+                : 'Consulta à ANP concluída para os municípios de origem e destino. A base não inclui avaliações dos postos.'
               : 'Dados da ANP não consultados: informe município e UF para a busca oficial.'}
         </small>
       )}

@@ -169,6 +169,20 @@ describe('Componente MapaRota', () => {
     expect(popupAnp).not.toContain('Tempo de autorização');
     expect(screen.getByText(/municípios de origem e destino/i)).toBeDefined();
     expect(screen.getByRole('status').textContent).toMatch(/consulta à anp concluída/i);
+    expect(screen.getByRole('status').textContent).toMatch(/avaliações dos postos/i);
+    expect(screen.getByRole('status').textContent).not.toMatch(/eletropostos|recarga elétrica/i);
+  });
+
+  it('menciona eletropostos apenas para veículos elétricos', async () => {
+    const roteiroEletrico = {
+      ...ROTEIRO_MOCK,
+      custos: { ...ROTEIRO_MOCK.custos, tipo_propulsao: 'ev' },
+    };
+
+    render(<MapaRota roteiro={roteiroEletrico} userId="usr_teste" />);
+    await waitFor(() => expect(bindPopupMock).toHaveBeenCalled());
+
+    expect(screen.getByRole('status').textContent).toMatch(/eletropostos/i);
   });
 
   it('exibe cadastro ANP com campos reais quando não há parada planejada', async () => {
