@@ -7,6 +7,7 @@ from typing import Any, AsyncGenerator
 
 import httpx
 
+from app.core.catalogo import DESTINOS_CATALOGO
 from app.core.config import get_settings
 
 logger = logging.getLogger("app.services.gemini")
@@ -292,6 +293,82 @@ async def gerar_guia_ia_async(
     return texto, diagnostico
 
 
+_PREFERENCIAS_GENERICAS = {
+    "regional",
+    "local",
+    "locais",
+    "frutos do mar",
+    "vegetariana",
+    "econômica",
+    "alta gastronomia",
+}
+
+_COMPANHIA_POR_IDIOMA = {
+    "pt-BR": {
+        "casal": "a dois",
+        "sozinho": "sozinho",
+        "sozinha": "sozinha",
+        "família": "em família",
+        "amigos": "com amigos",
+    },
+    "en": {
+        "casal": "as a couple",
+        "sozinho": "solo",
+        "sozinha": "solo",
+        "família": "with the family",
+        "amigos": "with friends",
+    },
+    "es": {
+        "casal": "en pareja",
+        "sozinho": "solo",
+        "sozinha": "sola",
+        "família": "con la familia",
+        "amigos": "con amigos",
+    },
+    "fr": {
+        "casal": "en couple",
+        "sozinho": "seul",
+        "sozinha": "seule",
+        "família": "en famille",
+        "amigos": "entre amis",
+    },
+}
+
+
+def _obter_curadoria_destino(destino: str) -> tuple[list[str], list[str]]:
+    """Retorna atrativos e sabores reais do catálogo quando o destino é conhecido."""
+    alvo = destino.split(" - ", maxsplit=1)[0].strip().lower()
+    if not alvo:
+        return [], []
+    for entrada in DESTINOS_CATALOGO:
+        cidade = entrada["cidade"].lower()
+        if alvo in cidade or cidade in alvo:
+            return entrada["atrativos"], entrada["gastronomia"]
+    return [], []
+
+
+def _selecionar_sabores(gastronomia: list[str], sabores_catalogo: list[str]) -> list[str]:
+    """Usa pratos citados pelo viajante; para preferências genéricas, usa o catálogo."""
+    explicitos = [
+        item.strip() for item in gastronomia if item.strip().lower() not in _PREFERENCIAS_GENERICAS
+    ]
+    if explicitos:
+        return explicitos[:3]
+    if any(item.strip().lower() == "vegetariana" for item in gastronomia):
+        return []
+    return sabores_catalogo[:3]
+
+
+def _juntar_itens(itens: list[str], codigo_idioma: str) -> str:
+    """Junta uma lista de sabores com a conjunção adequada ao idioma."""
+    if not itens:
+        return ""
+    if len(itens) == 1:
+        return itens[0]
+    conjuncao = {"pt-BR": "e", "es": "y", "fr": "et"}.get(codigo_idioma, "and")
+    return f"{', '.join(itens[:-1])} {conjuncao} {itens[-1]}"
+
+
 def _montar_resposta_chat_deterministica(
     destino: str,
     mensagem: str,
@@ -300,31 +377,59 @@ def _montar_resposta_chat_deterministica(
     gastronomia: list[str],
     codigo_idioma: str,
 ) -> str:
-    """Resposta determinística multilíngue para o chat do Guia IA."""
-    pratos = ", ".join(gastronomia[:3]) if gastronomia else "culinária regional"
+    """Resposta determinística, concreta e multilíngue para quando a IA externa não responde."""
+    atrativos, sabores_catalogo = _obter_curadoria_destino(destino)
+    atrativo_inicial = atrativos[0] if atrativos else f"o centro de {destino}"
+    proximo_atrativo = atrativos[1] if len(atrativos) > 1 else "os mirantes da região"
+    sabores = _selecionar_sabores(gastronomia, sabores_catalogo)
+    pratos = _juntar_itens(sabores, codigo_idioma)
+    companhia = _COMPANHIA_POR_IDIOMA.get(codigo_idioma, {}).get(
+        acompanhantes.strip().lower(), acompanhantes.strip().lower()
+    )
 
     if codigo_idioma == "en":
+        comida = (
+            f"Try {pratos} at a traditional restaurant."
+            if pratos
+            else "Look for vegetarian options downtown."
+        )
         return (
-            f"For {destino} with a **{ritmo_viagem}** pace and traveling **{acompanhantes}**, "
-            f'here is a tailored suggestion for "{mensagem}": prioritize nearby local landmarks with comfortable breaks '
-            f"and include {pratos} in your dining stops."
+            f"For {destino}, at a {ritmo_viagem} pace and traveling {companhia}, here's a quick tip "
+            f'for "{mensagem}": start exploring {atrativo_inicial}, then head to {proximo_atrativo} '
+            f"with time for photos. {comida} A simple plan to get you oriented."
         )
     if codigo_idioma == "es":
+        comida = (
+            f"Prueba {pratos} en un restaurante tradicional."
+            if pratos
+            else "Busca opciones vegetarianas en el centro."
+        )
         return (
-            f"Para {destino} con un ritmo **{ritmo_viagem}** y viajando **{acompanhantes}**, "
-            f'ante tu consulta "{mensagem}": te recomiendo priorizar los patrimonios locales con pausas cómodas '
-            f"e incluir {pratos} en tus paradas gastronómicas."
+            f"Para {destino}, con un ritmo {ritmo_viagem} y viajando {companhia}, una idea rápida "
+            f'para "{mensagem}": empieza explorando {atrativo_inicial} y sigue hasta {proximo_atrativo}, '
+            f"con tiempo para fotos. {comida} Un plan sencillo para orientarte."
         )
     if codigo_idioma == "fr":
-        return (
-            f"Pour {destino} avec un rythme **{ritmo_viagem}** et en voyageant **{acompanhantes}**, "
-            f'concernant "{mensagem}" : privilégiez les sites patrimoniaux locaux avec des pauses confortables '
-            f"et savourez {pratos} lors de vos haltes."
+        comida = (
+            f"Savourez {pratos} dans un restaurant traditionnel."
+            if pratos
+            else "Cherchez des options végétariennes en centre-ville."
         )
+        return (
+            f"Pour {destino}, avec un rythme {ritmo_viagem} et en voyageant {companhia}, une idée "
+            f'rapide pour "{mensagem}" : commencez par {atrativo_inicial}, puis rejoignez '
+            f"{proximo_atrativo} en prenant le temps de photographier. {comida} Un plan simple pour vous orienter."
+        )
+
+    comida = (
+        f"Para comer, peça {pratos} em um restaurante tradicional."
+        if pratos
+        else "Para comer, procure opções vegetarianas no centro da cidade."
+    )
     return (
-        f"Para {destino} no ritmo **{ritmo_viagem}** e com perfil **{acompanhantes}**, "
-        f'sobre "{mensagem}": recomendo priorizar os patrimônios locais com pausas estratégicas '
-        f"e incluir {pratos} nas paradas gastronômicas do percurso."
+        f"Para {destino} no ritmo {ritmo_viagem} e viajando {companhia}, uma dica prática para "
+        f'"{mensagem}": comece com {atrativo_inicial} e siga até {proximo_atrativo}, '
+        f"com tempo para fotos. {comida} Assim você aproveita o melhor do destino sem correria."
     )
 
 

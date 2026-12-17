@@ -107,7 +107,7 @@ export function useViagem(userId, addToast, idioma = 'pt-BR') {
             },
             userId,
           );
-          addToast('Guia detalhado exibido em modo de contingência.', 'info');
+          addToast('Guia exibido com sugestões locais (IA externa indisponível).', 'info');
         },
         idioma,
       );

@@ -1,6 +1,7 @@
 import { MessagesSquare } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
 import { enviarMensagemChatApi, reportarErroDlqApi } from '../services/api';
+import { rotuloOrigemResposta } from '../utils/diagnosticoIa';
 
 const RITMOS = ['Calmo', 'Equilibrado', 'Intenso'];
 const ACOMPANHANTES = ['Sozinho', 'Casal', 'Família', 'Amigos'];
@@ -212,13 +213,7 @@ export default function ChatRoteiro({ roteiro, idioma = 'pt-BR', userId = 'guest
               {item.content}
               {item.role === 'assistant' && (
                 <small style={{ display: 'block', marginTop: '0.35rem', opacity: 0.8 }}>
-                  {item.diagnostico?.provedor === 'gemini'
-                    ? item.diagnostico.status === 'online'
-                      ? `Gemini · ${item.diagnostico.modelo}`
-                      : 'Gemini · resposta parcial'
-                    : item.diagnostico?.provedor === 'local'
-                      ? `Resposta local de contingência · ${item.diagnostico.motivo || 'motivo não informado'}`
-                      : 'Origem da resposta não confirmada'}
+                  {rotuloOrigemResposta(item.diagnostico)}
                 </small>
               )}
             </div>

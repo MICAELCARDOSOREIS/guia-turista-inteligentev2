@@ -34,7 +34,8 @@ describe('ChatRoteiro', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Enviar' }));
 
     expect(await screen.findByText('Sugestão local')).toBeDefined();
-    expect(screen.getByText(/Resposta local de contingência · chave_nao_configurada/)).toBeDefined();
+    expect(screen.getByText(/Sugestão local do guia · IA externa indisponível/)).toBeDefined();
+    expect(screen.queryByText(/chave_nao_configurada/)).toBeNull();
   });
 
   it('não inventa uma resposta quando a API retorna conteúdo vazio', async () => {

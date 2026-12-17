@@ -21,6 +21,28 @@ async def test_chat_sem_chave_identifica_gerador_local(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_chat_sem_chave_sugere_atrativos_e_sabores_reais_do_catalogo(monkeypatch):
+    monkeypatch.setattr(gemini_service.settings, "GEMINI_API_KEY", "")
+
+    resposta, _, diagnostico = await gemini_service.conversar_guia_ia_async(
+        destino="Parnaíba - PI",
+        mensagem="o que fazer",
+        ritmo_viagem="Equilibrado",
+        acompanhantes="Casal",
+        gastronomia=["Regional"],
+    )
+
+    assert "Delta do Parnaíba" in resposta
+    assert "Porto das Barcas" in resposta
+    assert "Torta de Caranguejo" in resposta
+    assert "a dois" in resposta
+    assert "Regional" not in resposta
+    assert "**" not in resposta
+    assert "gemini" not in resposta.lower()
+    assert diagnostico["provedor"] == "local"
+
+
+@pytest.mark.asyncio
 async def test_chave_configurada_com_erro_http_identifica_contingencia(monkeypatch):
     real_async_client = httpx.AsyncClient
 

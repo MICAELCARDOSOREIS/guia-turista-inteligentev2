@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import ChatRoteiro from './ChatRoteiro';
 import MapaRota from './MapaRota';
+import { rotuloOrigemResposta } from '../utils/diagnosticoIa';
 
 const consulta = '(max-width: 930px)';
 const abas = [
@@ -57,15 +58,7 @@ function Diario({ texto, idioma, streaming, diagnostico }) {
       )}
       {streaming && <small role="status">Preparando as dicas…</small>}
       {!streaming && (
-        <small role="status">
-          {diagnostico?.provedor === 'gemini'
-            ? diagnostico.status === 'online'
-              ? `Resposta gerada pelo Gemini (${diagnostico.modelo}).`
-              : 'Resposta parcial do Gemini; a conexão foi interrompida.'
-            : diagnostico?.provedor === 'local'
-              ? `Resposta local de contingência (${diagnostico.motivo || 'motivo não informado'}).`
-              : 'Origem desta resposta não confirmada.'}
-        </small>
+        <small role="status">{rotuloOrigemResposta(diagnostico)}</small>
       )}
       <article key={atual} aria-label={dias[atual]?.nome || 'Guia de viagem'}>
         {atual === 0 && abertura.map((p, i) => <p key={i}>{p}</p>)}
