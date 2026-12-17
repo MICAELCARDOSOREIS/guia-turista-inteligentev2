@@ -155,6 +155,7 @@ describe('Componente MapaRota', () => {
     expect(popupAnp).not.toContain('Avaliação');
     expect(popupAnp).not.toContain('Tempo de autorização');
     expect(screen.getByText(/municípios de origem e destino/i)).toBeDefined();
+    expect(screen.getByRole('status').textContent).toMatch(/consulta à anp concluída/i);
   });
 
   it('exibe cadastro ANP com campos reais quando não há parada planejada', async () => {

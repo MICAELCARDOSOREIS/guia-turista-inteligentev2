@@ -232,7 +232,7 @@ export default function MapaRota({
           {diagnosticoAnp.status === 'indisponivel'
             ? 'Consulta à API oficial da ANP indisponível. Paradas estimadas não indicam estabelecimentos reais.'
             : diagnosticoAnp.status === 'consultado'
-              ? 'Cadastros oficiais consultados nos municípios de origem e destino; a ANP não fornece avaliações ou dados de eletropostos.'
+              ? 'Consulta à ANP concluída para os municípios de origem e destino. A base não inclui avaliações nem pontos de recarga elétrica.'
               : 'Dados da ANP não consultados: informe município e UF para a busca oficial.'}
         </small>
       )}
