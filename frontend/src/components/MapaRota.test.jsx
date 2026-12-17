@@ -138,6 +138,19 @@ describe('Componente MapaRota', () => {
     expect(screen.getByText(/Planejar Roteiro/i)).toBeDefined();
   });
 
+  it('renderiza ícones acessíveis sem depender das imagens padrão do Leaflet', async () => {
+    render(<MapaRota roteiro={ROTEIRO_MOCK} userId="usr_teste" />);
+    await waitFor(() => expect(bindPopupMock).toHaveBeenCalled());
+
+    const extremos = markerMock.mock.calls.slice(0, 2);
+    expect(extremos).toHaveLength(2);
+    expect(extremos[0][1].icon.className).toBe('route-endpoint-icon');
+    expect(extremos[0][1].icon.html).toContain('Origem: Teresina - PI');
+    expect(extremos[1][1].icon.html).toContain('Destino: Parnaíba - PI');
+    expect(extremos.every(([, options]) => options.title)).toBe(true);
+    expect(extremos.some(([, options]) => options.icon.html.includes('<img'))).toBe(false);
+  });
+
   it('renderiza dados oficiais ANP no pop-up por clique sem inventar avaliação ou tempo de autorização', async () => {
     render(<MapaRota roteiro={ROTEIRO_MOCK} userId="usr_teste" />);
     await waitFor(() => expect(bindPopupMock).toHaveBeenCalled());

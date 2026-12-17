@@ -120,16 +120,34 @@ export default function MapaRota({
     map.invalidateSize?.();
     map.fitBounds(polyline.getBounds(), { animate: false, padding: [30, 30] });
 
-    // Marcadores de Origem e Destino
-    if (coords.length > 0) {
-      L.marker(coords[0])
-        .bindPopup(`<b>Partida:</b> ${roteiro.origem}`)
+    // Marcadores de origem e destino usam divIcon para não depender dos PNGs padrão do Leaflet.
+    const extremos = [
+      {
+        coordenadas: coords[0],
+        letra: 'O',
+        tipo: 'origem',
+        rotulo: `Origem: ${roteiro.origem}`,
+        popup: `<b>Partida:</b> ${escapeHtml(roteiro.origem)}`,
+      },
+      {
+        coordenadas: coords[coords.length - 1],
+        letra: 'D',
+        tipo: 'destino',
+        rotulo: `Destino: ${roteiro.destino}`,
+        popup: `<b>Destino:</b> ${escapeHtml(roteiro.destino)}`,
+      },
+    ];
+    extremos.forEach(({ coordenadas, letra, tipo, rotulo, popup }) => {
+      const icone = L.divIcon({
+        className: 'route-endpoint-icon',
+        html: `<span class="route-endpoint-marker route-endpoint-marker--${tipo}" aria-hidden="true">${letra}</span><span class="sr-only">${escapeHtml(rotulo)}</span>`,
+        iconSize: [30, 30],
+        iconAnchor: [15, 15],
+      });
+      L.marker(coordenadas, { icon: icone, title: rotulo })
+        .bindPopup(popup)
         .addTo(markersLayer.current);
-
-      L.marker(coords[coords.length - 1])
-        .bindPopup(`<b>Destino:</b> ${roteiro.destino}`)
-        .addTo(markersLayer.current);
-    }
+    });
 
     // Marcadores de postos ANP (pop-up ativado exclusivamente por clique via bindPopup, sem hover tooltip)
     const vistos = new Set();

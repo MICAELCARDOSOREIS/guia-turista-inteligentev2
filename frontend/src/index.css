@@ -710,6 +710,27 @@ dialog .btn-primary {
   border-radius: 14px;
   z-index: 1;
 }
+.leaflet-div-icon.route-endpoint-icon {
+  background: transparent;
+  border: 0;
+}
+.route-endpoint-marker {
+  display: flex;
+  width: 30px;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #006d5e;
+  box-shadow: 0 1px 5px #0009;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.route-endpoint-marker--destino {
+  background: #bc3344;
+}
 .leaflet-container a {
   display: inline;
   min-height: auto;
