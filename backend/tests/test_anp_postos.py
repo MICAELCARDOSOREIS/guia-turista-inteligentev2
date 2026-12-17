@@ -8,6 +8,7 @@ from app.services.postos_service import (
     calcular_paradas_autonomia,
     consultar_postos_anp_municipio,
     consultar_postos_anp_rota,
+    consultar_postos_anp_uf,
 )
 
 
@@ -30,7 +31,7 @@ def registro(codigo: str, municipio: str, latitude: str, longitude: str) -> dict
 @pytest.mark.asyncio
 async def test_consulta_municipio_adapta_somente_campos_oficiais_da_anp():
     async def responder(request: httpx.Request) -> httpx.Response:
-        assert request.url.params["municipio"] == "Piripiri"
+        assert request.url.params["municipio"] == "PIRIPIRI"
         assert request.url.params["uf"] == "PI"
         return httpx.Response(
             200,
@@ -48,6 +49,32 @@ async def test_consulta_municipio_adapta_somente_campos_oficiais_da_anp():
     assert posto["lat"] == -4.27
     assert "avaliacao" not in posto
     assert "tempo_autorizacao_anp" not in posto
+
+
+@pytest.mark.asyncio
+async def test_consulta_uf_busca_todas_as_paginas_da_api():
+    chamadas = []
+
+    async def responder(request: httpx.Request) -> httpx.Response:
+        pagina = int(request.url.params["numeropagina"])
+        chamadas.append(pagina)
+        assert request.url.params["uf"] == "PI"
+        assert "municipio" not in request.url.params
+        codigo = str(123 + pagina)
+        return httpx.Response(
+            200,
+            json={
+                "succeeded": True,
+                "data": [registro(codigo, "Teresina", "-5.09", "-42.80")],
+                "searchPageFilter": {"totalPagina": 2},
+            },
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(responder)) as client:
+        postos = await consultar_postos_anp_uf(client, " pi ")
+
+    assert len(postos) == 2
+    assert chamadas == [1, 2]
 
 
 @pytest.mark.asyncio
@@ -70,6 +97,8 @@ async def test_consulta_municipio_preserva_todos_os_registros_retornados():
 @pytest.mark.asyncio
 async def test_consulta_de_rota_filtra_pelo_corredor_e_nao_inventa_estacoes():
     async def responder(request: httpx.Request) -> httpx.Response:
+        assert request.url.params["uf"] == "PI"
+        assert "municipio" not in request.url.params
         return httpx.Response(
             200,
             json={
@@ -90,6 +119,34 @@ async def test_consulta_de_rota_filtra_pelo_corredor_e_nao_inventa_estacoes():
         )
 
     assert [posto["codigo_simp"] for posto in postos] == ["123"]
+
+
+@pytest.mark.asyncio
+async def test_consulta_de_rota_distribui_ate_20_postos_pelo_trajeto():
+    dados = [
+        registro(str(200 + indice), "Teresina", "0", str(indice / 50))
+        for indice in range(51)
+    ]
+
+    async def responder(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"succeeded": True, "data": dados})
+
+    coordinates = [[indice / 100, 0] for indice in range(101)]
+    async with httpx.AsyncClient(transport=httpx.MockTransport(responder)) as client:
+        postos = await consultar_postos_anp_rota(
+            client,
+            coordinates=coordinates,
+            localidades=[("Teresina", "PI")],
+            limite=20,
+            distancia_total_km=100,
+        )
+
+    km_postos = [posto["km_parada"] for posto in postos]
+    assert len(postos) == 20
+    assert km_postos == sorted(km_postos)
+    assert km_postos[0] < 5
+    assert km_postos[-1] > 95
+    assert max(fim - inicio for inicio, fim in zip(km_postos, km_postos[1:])) <= 10
 
 
 def test_paradas_estimadas_nao_recebem_cnpj_ou_dados_ficticios_de_anp():

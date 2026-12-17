@@ -97,17 +97,12 @@ def _formatar_posto_anp(registro: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-async def consultar_postos_anp_municipio(
+async def _consultar_pagina_anp(
     client: httpx.AsyncClient,
-    municipio: str,
-    uf: str | None = None,
-    limite: int = 100,
-) -> list[dict[str, Any]]:
-    """Consulta os cadastros publicados pela API pública da ANP para um município."""
+    params: dict[str, str | int],
+) -> dict[str, Any]:
     settings = get_settings()
-    params: dict[str, str | int] = {"municipio": municipio, "numeropagina": 1}
-    if uf:
-        params["uf"] = uf.upper()
+    localidade = params.get("municipio") or params.get("uf") or "consulta"
     try:
         response = await client.get(
             f"{settings.ANP_API_BASE_URL.rstrip('/')}/combustivel",
@@ -117,36 +112,126 @@ async def consultar_postos_anp_municipio(
         response.raise_for_status()
         payload = response.json()
     except (httpx.HTTPError, ValueError) as exc:
-        logger.warning("Consulta à API da ANP falhou para %s/%s: %s", municipio, uf, type(exc).__name__)
+        logger.warning("Consulta à API da ANP falhou para %s: %s", localidade, type(exc).__name__)
         raise ANPServiceUnavailable("A consulta oficial da ANP falhou.") from exc
 
     if not isinstance(payload, dict) or payload.get("succeeded") is not True:
-        logger.warning("API da ANP retornou resposta inválida para %s/%s.", municipio, uf)
+        logger.warning("API da ANP retornou resposta inválida para %s.", localidade)
         raise ANPServiceUnavailable("A API oficial da ANP retornou uma resposta inválida.")
-    data = payload.get("data")
-    if not isinstance(data, list):
+    if not isinstance(payload.get("data"), list):
         raise ANPServiceUnavailable("Formato de resposta não reconhecido na API da ANP.")
-    return [
-        _formatar_posto_anp(item)
-        for item in data[:limite]
-        if isinstance(item, dict)
-    ]
+    return payload
+
+
+async def _consultar_registros_anp(
+    client: httpx.AsyncClient,
+    filtros: dict[str, str],
+    limite: int | None,
+) -> list[dict[str, Any]]:
+    primeira_pagina = await _consultar_pagina_anp(
+        client,
+        {**filtros, "numeropagina": 1},
+    )
+    registros = list(primeira_pagina["data"])
+    paginacao = primeira_pagina.get("searchPageFilter")
+    total_paginas = 1
+    if paginacao is not None:
+        if not isinstance(paginacao, dict):
+            raise ANPServiceUnavailable("Metadados de paginação não reconhecidos na API da ANP.")
+        try:
+            total_paginas = max(1, int(paginacao.get("totalPagina", 1)))
+        except (TypeError, ValueError) as exc:
+            raise ANPServiceUnavailable("Número de páginas inválido na resposta da API da ANP.") from exc
+
+    if total_paginas > 1:
+        paginas_restantes = await asyncio.gather(
+            *(
+                _consultar_pagina_anp(
+                    client,
+                    {**filtros, "numeropagina": pagina},
+                )
+                for pagina in range(2, total_paginas + 1)
+            )
+        )
+        for pagina in paginas_restantes:
+            registros.extend(pagina["data"])
+
+    if limite is not None:
+        registros = registros[:limite]
+    return [_formatar_posto_anp(item) for item in registros if isinstance(item, dict)]
+
+
+async def consultar_postos_anp_municipio(
+    client: httpx.AsyncClient,
+    municipio: str,
+    uf: str | None = None,
+    limite: int = 100,
+) -> list[dict[str, Any]]:
+    """Consulta os cadastros publicados pela API pública da ANP para um município."""
+    filtros = {"municipio": municipio.strip().upper()}
+    if uf:
+        filtros["uf"] = uf.strip().upper()
+    return await _consultar_registros_anp(client, filtros, limite)
+
+
+async def consultar_postos_anp_uf(
+    client: httpx.AsyncClient,
+    uf: str,
+) -> list[dict[str, Any]]:
+    """Consulta todos os cadastros da API pública da ANP em uma UF."""
+    return await _consultar_registros_anp(client, {"uf": uf.strip().upper()}, limite=None)
+
+
+def _selecionar_postos_distribuidos(
+    postos: list[dict[str, Any]],
+    limite: int,
+    distancia_total_km: float | None,
+) -> list[dict[str, Any]]:
+    ordenados = sorted(postos, key=lambda posto: posto["km_parada"])
+    if limite <= 0:
+        return []
+    if len(ordenados) <= limite or not distancia_total_km or distancia_total_km <= 0:
+        return ordenados[:limite]
+
+    tamanho_trecho = distancia_total_km / limite
+    selecionados = []
+    for trecho in range(limite):
+        inicio = trecho * tamanho_trecho
+        fim = (trecho + 1) * tamanho_trecho
+        candidatos = [
+            posto
+            for posto in ordenados
+            if inicio <= posto["km_parada"] < fim
+            or (trecho == limite - 1 and posto["km_parada"] == fim)
+        ]
+        if candidatos:
+            meio = (inicio + fim) / 2
+            selecionados.append(
+                min(
+                    candidatos,
+                    key=lambda posto: (
+                        posto["distancia_rota_km"],
+                        abs(posto["km_parada"] - meio),
+                    ),
+                )
+            )
+    return selecionados
 
 
 async def consultar_postos_anp_rota(
     client: httpx.AsyncClient,
     coordinates: list[list[float]] | None = None,
     localidades: list[tuple[str, str]] | None = None,
-    limite: int = 10,
+    limite: int = 20,
     distancia_total_km: float | None = None,
 ) -> list[dict[str, Any]]:
-    """Consulta ANP nas localidades fornecidas e filtra pontos georreferenciados próximos à rota."""
-    unicas = list(dict.fromkeys((nome.strip(), uf.upper()) for nome, uf in localidades or [] if nome.strip()))
-    if not unicas:
+    """Busca revendedores nas UFs informadas e seleciona pontos próximos ao longo da rota."""
+    ufs = list(dict.fromkeys(uf.strip().upper() for _, uf in localidades or [] if uf.strip()))
+    if not ufs:
         return []
 
     consultas = await asyncio.gather(
-        *(consultar_postos_anp_municipio(client, municipio, uf) for municipio, uf in unicas)
+        *(consultar_postos_anp_uf(client, uf) for uf in ufs)
     )
     candidatos = {posto["cnpj"]: posto for pagina in consultas for posto in pagina if posto.get("cnpj")}
     resultado = []
@@ -162,8 +247,7 @@ async def consultar_postos_anp_rota(
         else:
             distancia, km_rota = 0.0, 0.0
         resultado.append({**posto, "distancia_rota_km": round(distancia, 1), "km_parada": km_rota})
-    resultado.sort(key=lambda posto: posto["distancia_rota_km"])
-    return resultado[:limite]
+    return _selecionar_postos_distribuidos(resultado, limite, distancia_total_km)
 
 
 def calcular_paradas_autonomia(

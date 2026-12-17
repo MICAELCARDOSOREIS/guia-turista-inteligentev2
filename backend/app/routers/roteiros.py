@@ -127,22 +127,29 @@ async def planejar_roteiro(
             (payload.origem_cidade, payload.origem_uf),
             (payload.destino_cidade, payload.destino_uf),
         ]
-        diagnostico_anp = {"status": "consultado", "fonte": "API oficial da ANP"}
-        try:
-            postos_anp = await consultar_postos_anp_rota(
-                client=client,
-                coordinates=coords,
-                localidades=localidades_anp,
-                distancia_total_km=distancia_km,
-            )
-        except ANPServiceUnavailable:
-            logger.warning("Dados ANP indisponíveis para o roteiro %s -> %s.", payload.origem_cidade, payload.destino_cidade)
+        if payload.tipo_propulsao == "ev":
             postos_anp = []
             diagnostico_anp = {
-                "status": "indisponivel",
+                "status": "eletropostos_indisponiveis",
                 "fonte": "API oficial da ANP",
-                "mensagem": "Os postos oficiais não puderam ser consultados; paradas estimadas não representam estabelecimentos reais.",
             }
+        else:
+            diagnostico_anp = {"status": "consultado", "fonte": "API oficial da ANP"}
+            try:
+                postos_anp = await consultar_postos_anp_rota(
+                    client=client,
+                    coordinates=coords,
+                    localidades=localidades_anp,
+                    distancia_total_km=distancia_km,
+                )
+            except ANPServiceUnavailable:
+                logger.warning("Dados ANP indisponíveis para o roteiro %s -> %s.", payload.origem_cidade, payload.destino_cidade)
+                postos_anp = []
+                diagnostico_anp = {
+                    "status": "indisponivel",
+                    "fonte": "API oficial da ANP",
+                    "mensagem": "Os postos oficiais não puderam ser consultados; paradas estimadas não representam estabelecimentos reais.",
+                }
         paradas = calcular_paradas_autonomia(
             distancia_km=distancia_km,
             tipo_propulsao=payload.tipo_propulsao,
@@ -243,30 +250,37 @@ async def obter_mapa_rota(
     dados_percurso = await calcular_rota_osrm_async(
         client, payload.origem_lat, payload.origem_lon, payload.destino_lat, payload.destino_lon
     )
-    localidades = []
-    if payload.origem_municipio and payload.origem_uf:
-        localidades.append((payload.origem_municipio, payload.origem_uf))
-    if payload.destino_municipio and payload.destino_uf:
-        localidades.append((payload.destino_municipio, payload.destino_uf))
-    diagnostico_anp = {
-        "status": "consultado" if localidades else "nao_consultado",
-        "fonte": "API oficial da ANP",
-    }
-    try:
-        postos_anp = await consultar_postos_anp_rota(
-            client=client,
-            coordinates=dados_percurso["coordinates"],
-            localidades=localidades,
-            distancia_total_km=dados_percurso["distancia_km"],
-        )
-    except ANPServiceUnavailable:
-        logger.warning("Dados ANP indisponíveis para consulta de mapa de rota.")
+    if payload.tipo_propulsao == "ev":
         postos_anp = []
         diagnostico_anp = {
-            "status": "indisponivel",
+            "status": "eletropostos_indisponiveis",
             "fonte": "API oficial da ANP",
-            "mensagem": "Os postos oficiais não puderam ser consultados.",
         }
+    else:
+        localidades = []
+        if payload.origem_uf:
+            localidades.append((payload.origem_municipio or "", payload.origem_uf))
+        if payload.destino_uf:
+            localidades.append((payload.destino_municipio or "", payload.destino_uf))
+        diagnostico_anp = {
+            "status": "consultado" if localidades else "nao_consultado",
+            "fonte": "API oficial da ANP",
+        }
+        try:
+            postos_anp = await consultar_postos_anp_rota(
+                client=client,
+                coordinates=dados_percurso["coordinates"],
+                localidades=localidades,
+                distancia_total_km=dados_percurso["distancia_km"],
+            )
+        except ANPServiceUnavailable:
+            logger.warning("Dados ANP indisponíveis para consulta de mapa de rota.")
+            postos_anp = []
+            diagnostico_anp = {
+                "status": "indisponivel",
+                "fonte": "API oficial da ANP",
+                "mensagem": "Os postos oficiais não puderam ser consultados.",
+            }
     paradas = calcular_paradas_autonomia(
         distancia_km=dados_percurso["distancia_km"],
         tipo_propulsao=payload.tipo_propulsao,
