@@ -1,12 +1,15 @@
 # Módulo de Inteligência Artificial Gemini & Fallback (Guia Turístico e Culinária)
 
 import concurrent.futures
+import logging
 import re
 from typing import Any
 
 from google import genai
 
 from config import GEMINI_KEY
+
+logger = logging.getLogger("guia_turista.gemini")
 
 # ==============================================================================
 # 👤 RESPONSABILIDADE DO ALUNO 2: Inteligência Artificial (Gemini AI) & Fallback
@@ -72,6 +75,7 @@ def obter_guia_destino_com_diagnostico(destino: str) -> tuple[str, dict[str, Any
         texto_fallback = _gerar_guia_contingencia(destino_limpo)
         diagnostico = {
             "destino": destino_limpo,
+            "provedor": "local",
             "status": "fallback",
             "fallback_utilizado": True,
             "motivo": "chave_vazia",
@@ -89,18 +93,24 @@ def obter_guia_destino_com_diagnostico(destino: str) -> tuple[str, dict[str, Any
             raise ValueError("resposta vazia")
         diagnostico = {
             "destino": destino_limpo,
+            "provedor": "gemini",
             "status": "sucesso",
             "fallback_utilizado": False,
             "modelo": "gemini-3.6-flash",
         }
         executor.shutdown(wait=False, cancel_futures=True)
         return texto, diagnostico
-    except (concurrent.futures.TimeoutError, ValueError, TypeError, Exception) as exc:
+    except Exception as exc:
         futuro.cancel()
         executor.shutdown(wait=False, cancel_futures=True)
+        logger.warning(
+            "Falha na geração Gemini (%s); usando guia local de contingência.",
+            type(exc).__name__,
+        )
         texto_fallback = _gerar_guia_contingencia(destino_limpo)
         diagnostico = {
             "destino": destino_limpo,
+            "provedor": "local",
             "status": "fallback",
             "fallback_utilizado": True,
             "motivo": type(exc).__name__,

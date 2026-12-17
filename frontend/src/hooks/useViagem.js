@@ -15,6 +15,7 @@ export function useViagem(userId, addToast, idioma = 'pt-BR') {
   const [carregando, setCarregando] = useState(false);
   const [streamingGuia, setStreamingGuia] = useState(false);
   const [textoGuiaStream, setTextoGuiaStream] = useState('');
+  const [diagnosticoGuiaStream, setDiagnosticoGuiaStream] = useState(null);
   const [despachando, setDespachando] = useState(false);
 
   const [erroApi, setErroApi] = useState('');
@@ -59,6 +60,7 @@ export function useViagem(userId, addToast, idioma = 'pt-BR') {
     setStreamingGuia(false);
     setCarregando(true);
     setTextoGuiaStream('');
+    setDiagnosticoGuiaStream(null);
     try {
       const { data } = await planejarViagemApi(parametros, userId, idioma);
       if (versao !== pedido.current) return;
@@ -84,8 +86,9 @@ export function useViagem(userId, addToast, idioma = 'pt-BR') {
           if (versao !== pedido.current) return;
           setTextoGuiaStream((prev) => prev + chunk);
         },
-        () => {
+        (diagnostico) => {
           if (versao !== pedido.current) return;
+          setDiagnosticoGuiaStream(diagnostico || null);
           setStreamingGuia(false);
         },
         (err) => {
@@ -221,7 +224,10 @@ export function useViagem(userId, addToast, idioma = 'pt-BR') {
         userId,
         idiomaEnvio,
       );
-      addToast(`Envio agendado via ${canal === 'email' ? 'E-mail' : 'WhatsApp'}!`, 'success');
+      addToast(
+        `Solicitação de envio aceita via ${canal === 'email' ? 'E-mail' : 'WhatsApp'}; entrega não confirmada.`,
+        'info',
+      );
       return data;
     } catch (err) {
       reportarErroDlqApi(
@@ -259,6 +265,7 @@ export function useViagem(userId, addToast, idioma = 'pt-BR') {
     carregando,
     streamingGuia,
     textoGuiaStream,
+    diagnosticoGuiaStream,
     despachando,
     planejarViagem,
     excluirViagem,

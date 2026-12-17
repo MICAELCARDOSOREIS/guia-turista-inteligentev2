@@ -45,6 +45,7 @@ class Settings(BaseSettings):
     OPEN_METEO_GEO_URL: str = "https://geocoding-api.open-meteo.com/v1"
     OSRM_BASE_URL: str = "https://router.project-osrm.org"
     OPEN_ELEVATION_BASE_URL: str = "https://api.open-elevation.com/api/v1"
+    ANP_API_BASE_URL: str = "https://revendedoresapi.anp.gov.br/v1"
 
     # n8n Orchestrator Webhooks
     N8N_WEBHOOK_URL: str = "https://n8n-363358277608.us-west1.run.app/webhook/turismo-novo-ponto"

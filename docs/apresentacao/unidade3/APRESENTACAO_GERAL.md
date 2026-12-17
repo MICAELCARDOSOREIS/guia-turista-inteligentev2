@@ -11,9 +11,9 @@
 
 | Ordem | Integrante | Papel na Matriz da Atividade | Foco na Apresentação | Tempo |
 | :---: | :--- | :--- | :--- | :---: |
-| **1º** | **Micael** | **Workflow Engineer (n8n)** | Estrutura visual do fluxo, Webhook imediato (HTTP 200), cofre de credenciais e publicação ativa na nuvem. | 6 min |
+| **1º** | **Micael** | **Workflow Engineer (n8n)** | Estrutura dos workflows versionados, aceite imediato do webhook e requisitos de configuração/publicação. | 6 min |
 | **2º** | **Carlos** | **Backend Integration Dev** | Endpoint `POST /turismo/pontos`, schemas Pydantic v2 estritos, connection pool assíncrono com `httpx` e resiliência a falhas. | 6 min |
-| **3º** | **Maria Clara** | **AI Prompt Engineer** | Integração do Google Gemini 1.5 Flash, engenharia de prompts com restrição em 3 linhas e calibração de temperatura (0.4 vs 0.6). | 6 min |
+| **3º** | **Maria Clara** | **AI Prompt Engineer** | Workflow declara Gemini 1.5 Flash, prompts de 3 linhas e temperaturas 0.4/0.6; credenciais e execução real precisam de validação. | 6 min |
 | **4º** | **Roger** | **QA & Test Specialist** | Consumo Open-Meteo, roteamento condicional no nó IF, homologação nas rotas `/webhook-test/` vs `/webhook/` e testes no Pytest. | 6 min |
 | **Geral** | **Todos** | **Encerramento & Banca** | Perguntas do professor Maykol e considerações finais. | 4 min |
 
@@ -28,7 +28,7 @@
 [Slide 4] Carlos: Backend Integration (FastAPI, Schemas Pydantic e httpx.AsyncClient)
 [Slide 5] Maria Clara: Inteligência Artificial (Google Gemini, Alerta Climático vs Roteiro ao Ar Livre)
 [Slide 6] Roger: Garantia da Qualidade (Open-Meteo Weather API, Nó IF e Testes Automatizados)
-[Slide 7] Demonstração Prática ao Vivo: Disparo no Swagger e Execução no n8n Cloud
+[Slide 7] Demonstração: execução no n8n Cloud somente após validar ativação e credenciais
 [Slide 8] Conclusão e Tabela de Conformidade com a Rubrica (10/10 Pontos)
 ```
 
@@ -38,45 +38,30 @@
 
 | Critério Avaliativo | Peso | Pontuação | Como Atendemos na Apresentação | Quem Defende |
 | :--- | :---: | :---: | :--- | :---: |
-| **1. Estruturação do Workflow no n8n** | 30% | **3,0 pts** | Workflow com 6 nós conectados de forma limpa, comentários descritivos, layout organizado e chave **Active** ligada em produção. | Micael |
-| **2. Integração com Webhook e FastAPI** | 25% | **2,5 pts** | Endpoint `POST /turismo/pontos` despachando payload padronizado com `httpx.AsyncClient` e recebendo retorno 200 imediato. | Carlos |
+| **1. Estruturação do Workflow no n8n** | 30% | **3,0 pts** | Workflows versionados no repositório; ativação na instância de produção ainda não verificada. | Micael |
+| **2. Integração com Webhook e FastAPI** | 25% | **2,5 pts** | A integração envia o payload ao webhook; resposta de aceite não comprova conclusão nem entrega. | Carlos |
 | **3. Consumo de API Externa e Roteamento Condicional** | 20% | **2,0 pts** | Nó HTTP Request dinâmico consultando Open-Meteo (`temperature_2m`, `precipitation`) e nó IF bifurcando com precisão lógica OR. | Roger |
-| **4. Enriquecimento com IA Generativa** | 15% | **1,5 pts** | Nós Google Gemini gerando recomendações contextualizadas em **exatamente 3 linhas** (segurança climática vs turismo ao ar livre). | Maria Clara |
-| **5. Tratamento de Exceções e Segurança** | 10% | **1,0 pt** | Credenciais salvas no cofre seguro do n8n; tratamento de coordenadas com `parseFloat` e `isNaN`; resiliência a timeout no FastAPI. | Toda a Equipe |
-| **Total** | **100%** | **10,0 pts** | **Atendimento integral com testes automatizados no Pytest.** | — |
+| **4. Enriquecimento com IA Generativa** | 15% | **1,5 pts** | Workflows contêm nós Gemini e prompts que solicitam 3 linhas; credenciais e respostas reais precisam de comprovação. | Maria Clara |
+| **5. Tratamento de Exceções e Segurança** | 10% | **1,0 pt** | Credenciais devem ser configuradas no cofre do n8n; o repositório não comprova sua existência nem uso em produção. | Toda a Equipe |
+| **Total** | **100%** | **10,0 pts** | **Critérios previstos; validação operacional e evidências externas pendentes.** | — |
 
 ---
 
 ## 🖥️ Roteiro da Demonstração Prática ao Vivo (Passo a Passo)
 
-Para garantir que a apresentação seja dinâmica e sem erros:
+Use os passos de demonstração ao vivo somente depois de validar a instância, as credenciais e os endpoints. Sem isso, apresente a configuração versionada como implementação, não como integração comprovada.
 
-1. **Aba 1 do Navegador:** Deixar aberta a interface do n8n Cloud (`https://n8n-363358277608.us-west1.run.app/`) com o fluxo **Guia do Turista Inteligente - Workflow n8n**.
+1. **Aba 1 do Navegador:** Abrir a instância n8n apenas se houver acesso autorizado; confirmar que o workflow está ativo antes de apresentar uma execução em produção.
 2. **Aba 2 do Navegador:** Deixar aberto o Swagger do FastAPI (`http://localhost:8001/docs`).
-3. **Passo 1 (Cenário de Calor em Teresina):**
-   - No Swagger, abrir `POST /turismo/pontos`.
-   - Clicar em **Try it out** e enviar:
-     ```json
-     {
-       "nome": "Parque Ambiental Encontro dos Rios",
-       "cidade": "Teresina",
-       "uf": "PI",
-       "latitude": -5.0489,
-       "longitude": -42.8278,
-       "categoria": "Ecoturismo"
-     }
-     ```
-   - Mostrar o retorno imediato `201 Created` e `webhook_despachado: true`.
+3. **Passo 1 (Disparo de teste):** Usar o endpoint documentado pela versão atual da API e um payload de teste. Registrar o aceite da API separadamente da execução do workflow; `202 Accepted` não confirma processamento ou entrega.
 4. **Passo 2 (Execução no n8n):**
    - Ir na aba do n8n e clicar em **Executions** (Execuções).
    - Abrir a execução mais recente:
      - Mostrar as coordenadas normalizadas no nó Code.
      - Mostrar os dados meteorológicos reais da Open-Meteo.
      - Mostrar o nó IF ativando o caminho verde superior (TRUE).
-     - Mostrar o nó **Gemini AI - Alerta de Clima** gerando a resposta em 3 linhas com recomendações de hidratação e proteção solar.
-5. **Passo 3 (Cenário de Clima Ameno):**
-   - Enviar um ponto turístico em cidade com clima fresco ou no litoral (ex: Luís Correia ou Gramado).
-   - Mostrar no n8n o nó IF encaminhando para a saída inferior (FALSE), gerando o Roteiro ao Ar Livre.
+     - Só afirmar geração Gemini após uma execução bem-sucedida visível no n8n. O prompt pede 3 linhas, mas isso não é garantia de formato.
+5. **Passo 3 (Cenário de Clima Ameno):** Só demonstrar uma segunda execução e a saída alternativa do nó IF se ela tiver sido observada na instância configurada; caso contrário, mostrar a lógica declarada no workflow.
 6. **Passo 4 (Testes Automatizados):**
    - No terminal, rodar:
      ```bash

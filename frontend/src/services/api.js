@@ -190,7 +190,7 @@ export async function consumirStreamGuiaSSE(payload, onChunk, onDone, onError, i
               onChunk(parsed.chunk);
             }
             if (parsed.done) {
-              onDone();
+              onDone(parsed.diagnostico_ia);
               return;
             }
           } catch (_) {

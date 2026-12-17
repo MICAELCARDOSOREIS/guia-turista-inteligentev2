@@ -92,6 +92,7 @@ function Aplicacao({ auth }) {
     carregando,
     streamingGuia,
     textoGuiaStream,
+    diagnosticoGuiaStream,
     despachando,
     planejarViagem,
     excluirViagem,
@@ -233,6 +234,7 @@ function Aplicacao({ auth }) {
                   idioma={idioma}
                   textoGuiaStream={textoGuiaStream}
                   streamingGuia={streamingGuia}
+                  diagnosticoGuiaStream={diagnosticoGuiaStream}
                   onAlternarVisita={alternarVisitaAtrativo}
                   onDespachar={despacharRoteiro}
                   despachando={despachando}

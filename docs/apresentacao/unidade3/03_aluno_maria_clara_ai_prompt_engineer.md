@@ -11,6 +11,8 @@
 ## 🎯 Objetivo da Fala de Maria Clara
 Apresentar os dois nós de Inteligência Artificial Generativa com o modelo Google Gemini no n8n, a formulação dos prompts contextuais, a regra estrita de formatação em 3 linhas exigida pelo professor e a calibração de hiperparâmetros (temperatura) para cada cenário.
 
+> **Limite da evidência:** O JSON declara `gemini-1.5-flash`, temperaturas 0.4/0.6 e prompts que pedem três linhas. Credenciais do n8n e execução real não foram verificadas; não apresente uma saída ilustrativa como resposta comprovadamente gerada pelo Gemini.
+
 ---
 
 ## 🗣️ Discurso Passo a Passo (O que falar)
@@ -20,7 +22,7 @@ Apresentar os dois nós de Inteligência Artificial Generativa com o modelo Goog
 >
 > *Não adianta apenas saber se está calor ou chovendo: o turista precisa de orientação prática, rápida e acolhedora no momento exato em que um atrativo é adicionado ao seu roteiro.*
 >
-> *Para isso, integramos o modelo **Google Gemini 1.5 Flash** diretamente no n8n através de dois nós especializados conectados após a bifurcação do nó IF."*
+> *No workflow versionado, há dois nós especializados declarados com o modelo **Google Gemini 1.5 Flash**, conectados após a bifurcação do nó IF. A execução depende de credenciais configuradas na instância."*
 
 ### 2. A Engenharia dos Dois Prompts Especializados (3 min)
 *(Mostrar no n8n a configuração interna dos nós 6a e 6b)*
@@ -41,14 +43,14 @@ Apresentar os dois nós de Inteligência Artificial Generativa com o modelo Goog
 > - *Foco:* *Melhores horários para caminhada, contemplação paisagística e oportunidades de fotografia.*
 > - *Hiperparâmetro:* *Calibramos a **temperatura em 0.6**, dando um toque a mais de expressividade e inspiração turística sem perder a concisão."*
 
-### 3. Exemplo Real Gerado pelo Gemini (1.5 min)
-> *"Durante os nossos testes com a cidade de Teresina a 36°C, a IA gerou exatamente a resposta esperada:*
+### 3. Exemplo de formato (não é evidência de execução)
+> *"Como exemplo hipotético de formato para uma cidade a 36°C, uma resposta possível seria:*
 >
 > 1. *'Devido à alta temperatura de 36°C, beba bastante água e priorize visitar o Parque Encontro dos Rios no início da manhã ou fim de tarde.'*
 > 2. *'Use protetor solar, roupas leves e óculos de sol para se proteger da forte radiação solar piauiense.'*
 > 3. *'Aproveite a sombra dos quiosques locais para degustar a culinária regional e descansar com segurança.'*
 >
-> *Três linhas diretas, sem enrolação e perfeitamente adequadas ao contexto.*
+> *Este texto é ilustrativo; não comprova uma resposta gerada pelo serviço.*
 >
 > *Agora eu passo a palavra para o **Roger**, que demonstrará como realizamos os testes rigorosos nas rotas de teste e de produção."*
 
@@ -56,8 +58,8 @@ Apresentar os dois nós de Inteligência Artificial Generativa com o modelo Goog
 
 ## 💡 Possíveis Perguntas do Professor Maykol & Respostas Prontas
 
-**Pergunta do Professor:** *"Como você garantiu que o Gemini respondesse em exatamente 3 linhas e não em um texto longo?"*  
-**Sua Resposta:** *"Através de engenharia de prompt com restrição explícita de formato e penalização semântica, professor. No system prompt instruímos: 'Instrução estrita: Escreva EXATAMENTE 3 LINHAS'. Além disso, definimos a temperatura em 0.4 no nó de alerta para controlar o sampling do modelo e diminuir o `maxOutputTokens`, garantindo que a resposta seja concisa e visualmente amigável para notificações móveis."*
+**Pergunta do Professor:** *"Como você garantiu que o Gemini respondesse em exatamente 3 linhas e não em um texto longo?"*
+**Sua Resposta:** *"O prompt do workflow pede exatamente três linhas, mas não há garantia sem validação do resultado. Para afirmar o comportamento, precisamos testar uma execução real e confirmar o texto recebido."*
 
-**Pergunta do Professor:** *"Por que escolher o modelo `gemini-1.5-flash` em vez do `gemini-1.5-pro` no n8n?"*  
-**Sua Resposta:** *"O Gemini 1.5 Flash possui latência de inferência até 3 vezes menor que o Pro e consome muito menos cota de tokens por requisição. Como o nosso caso de uso é gerar recomendações curtas em tempo real para automação web, o Flash atende com excelência o SLA de resposta rápida do pipeline."*
+**Pergunta do Professor:** *"Qual modelo está configurado no workflow?"*
+**Sua Resposta:** *"O JSON versionado declara `gemini-1.5-flash`. Isso descreve a configuração do arquivo; a execução depende de credenciais válidas selecionadas na instância n8n."*

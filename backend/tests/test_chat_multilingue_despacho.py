@@ -34,10 +34,14 @@ async def test_planejar_respeita_header_accept_language_en(async_client: AsyncCl
             "perfil": [],
         }
 
+    async def mock_anp(*args, **kwargs):
+        return []
+
     monkeypatch.setattr("app.routers.roteiros.buscar_coordenadas_async", mock_geo)
     monkeypatch.setattr("app.routers.roteiros.obter_clima_async", mock_clima)
     monkeypatch.setattr("app.routers.roteiros.calcular_rota_osrm_async", mock_rota)
     monkeypatch.setattr("app.routers.roteiros.obter_perfil_altimetrico_async", mock_altimetria)
+    monkeypatch.setattr("app.routers.roteiros.consultar_postos_anp_rota", mock_anp)
 
     payload = {
         "origem_cidade": "Teresina",
@@ -59,7 +63,10 @@ async def test_planejar_respeita_header_accept_language_en(async_client: AsyncCl
 
 
 @pytest.mark.asyncio
-async def test_chat_multilingue_considera_preferencias_e_accept_language(async_client: AsyncClient):
+async def test_chat_multilingue_considera_preferencias_e_accept_language(
+    async_client: AsyncClient, monkeypatch
+):
+    monkeypatch.setattr("app.services.gemini_service.settings.GEMINI_API_KEY", "")
     payload = {
         "destino": "Piripiri - PI",
         "mensagem": "What should we visit in the morning?",
@@ -80,6 +87,8 @@ async def test_chat_multilingue_considera_preferencias_e_accept_language(async_c
     assert len(dados["resposta"]) > 10
     assert "Piripiri" in dados["resposta"]
     assert "diagnostico_ia" in dados
+    assert dados["diagnostico_ia"]["provedor"] == "local"
+    assert dados["diagnostico_ia"]["motivo"] == "chave_nao_configurada"
 
 
 @pytest.mark.asyncio
@@ -112,9 +121,9 @@ async def test_despachar_roteiro_email_e_whatsapp(
     res = await async_client.post("/api/v1/roteiros/despachar", json=payload)
     assert res.status_code == 202
     dados = res.json()
-    assert dados["status"] == "agendado"
+    assert dados["status"] == "solicitado"
     assert dados["canal"] == canal
-    assert dados["webhook_despachado"] is True
+    assert dados["entrega_confirmada"] is False
     assert len(webhooks_enviados) == 1
     assert webhooks_enviados[0]["destinatario"] == destinatario
 

@@ -29,7 +29,11 @@ async def test_auth_visitante(async_client: AsyncClient):
     assert "guest_" in dados["usuario"]["user_id"]
 
 @pytest.mark.asyncio
-async def test_planejar_roteiro_concorrencia_e_tempo(async_client: AsyncClient):
+async def test_planejar_roteiro_concorrencia_e_tempo(async_client: AsyncClient, monkeypatch):
+    async def mock_anp(*args, **kwargs):
+        return []
+
+    monkeypatch.setattr("app.routers.roteiros.consultar_postos_anp_rota", mock_anp)
     payload = {
         "origem_cidade": "Teresina",
         "origem_uf": "PI",
@@ -56,7 +60,11 @@ async def test_planejar_roteiro_concorrencia_e_tempo(async_client: AsyncClient):
     assert historico.json() == [dados]
 
 @pytest.mark.asyncio
-async def test_bloqueio_concorrente_http_409(async_client: AsyncClient):
+async def test_bloqueio_concorrente_http_409(async_client: AsyncClient, monkeypatch):
+    async def mock_anp(*args, **kwargs):
+        return []
+
+    monkeypatch.setattr("app.routers.roteiros.consultar_postos_anp_rota", mock_anp)
     payload = {
         "origem_cidade": "Teresina",
         "origem_uf": "PI",
@@ -95,7 +103,8 @@ async def test_validacao_uf_invalida_retorna_422(async_client: AsyncClient):
     assert res.status_code == 422
 
 @pytest.mark.asyncio
-async def test_stream_guia_sse(async_client: AsyncClient):
+async def test_stream_guia_sse(async_client: AsyncClient, monkeypatch):
+    monkeypatch.setattr("app.services.gemini_service.settings.GEMINI_API_KEY", "")
     payload = {
         "destino": "Parnaíba - PI",
         "dias_estadia": 2,
@@ -108,3 +117,5 @@ async def test_stream_guia_sse(async_client: AsyncClient):
     assert res.status_code == 200
     assert "text/event-stream" in res.headers["content-type"]
     assert "data:" in res.text
+    assert '"provedor": "local"' in res.text
+    assert '"status": "contingencia"' in res.text

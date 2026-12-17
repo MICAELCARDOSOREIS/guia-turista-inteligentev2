@@ -124,6 +124,9 @@ export default function Header({
                       <div ref={botao} />
                     </>
                   )}
+                  {!GOOGLE_CLIENT_ID && (
+                    <p>Login Google indisponível: configure o Client ID nos ambientes do frontend e da API.</p>
+                  )}
                 </>
               ) : (
                 <>

@@ -49,7 +49,11 @@ class N8NService:
                     resp = await async_client.post(url, json=payload)
 
             if 200 <= resp.status_code < 300:
-                logger.info("Webhook n8n [%s] entregue (status %s).", url, resp.status_code)
+                logger.info(
+                    "Webhook n8n [%s] aceitou a solicitação (status %s); entrega ao destinatário não confirmada.",
+                    url,
+                    resp.status_code,
+                )
                 return True
 
             logger.warning("Webhook n8n [%s] retornou status %s.", url, resp.status_code)

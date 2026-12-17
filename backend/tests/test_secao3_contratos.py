@@ -39,7 +39,21 @@ async def test_n8n_service_metodos_sucesso_e_falha():
     assert await service.notificar_falha_dlq({"erro": "timeout"}, client=mock_client_timeout) is False
 
 
-def test_get_postos_municipio_piripiri():
+def test_get_postos_municipio_piripiri(monkeypatch):
+    async def mock_consultar(client, municipio, uf):
+        return [{
+            "codigo_simp": "teste",
+            "nome": "Posto de teste",
+            "tipo": "Posto de combustível (cadastro ANP)",
+            "cnpj": "12345678000199",
+            "razao_social": "POSTO DE TESTE",
+            "combustiveis": ["GASOLINA C COMUM"],
+            "municipio": municipio,
+            "uf": uf,
+            "fonte": "ANP",
+        }]
+
+    monkeypatch.setattr("app.routers.roteiros.consultar_postos_anp_municipio", mock_consultar)
     resp = client.get("/api/v1/roteiros/postos/municipio/Piripiri?uf=PI")
     assert resp.status_code == 200
     data = resp.json()
@@ -47,7 +61,8 @@ def test_get_postos_municipio_piripiri():
     assert data["uf"] == "PI"
     assert data["total"] >= 1
     cnpjs = [p["cnpj"] for p in data["postos"]]
-    assert "06.596.928/0001-67" in cnpjs
+    assert "12345678000199" in cnpjs
+    assert data["postos"][0]["fonte"] == "ANP"
 
 
 def test_post_despachar_n8n_retorna_202(client, criar_roteiro, monkeypatch):
@@ -64,9 +79,9 @@ def test_post_despachar_n8n_retorna_202(client, criar_roteiro, monkeypatch):
     resp = client.post("/api/v1/roteiros/despachar-n8n", json=payload)
     assert resp.status_code == 202
     data = resp.json()
-    assert data["status"] == "agendado"
+    assert data["status"] == "solicitado"
     assert data["canal"] == "whatsapp"
-    assert data["webhook_despachado"] is True
+    assert data["entrega_confirmada"] is False
 
 
 def test_telemetria_operacional_protegida_por_support_key():

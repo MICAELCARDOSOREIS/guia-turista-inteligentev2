@@ -67,8 +67,8 @@ export default function BotoesControleViagem({
         await despacharRoteiroApi(payload, userId, idioma);
       }
       setStatusEnvio({
-        tipo: 'success',
-        mensagem: `Envio agendado via ${canalAtivo === 'email' ? 'E-mail' : 'WhatsApp'} para ${destinatario.trim()}.`,
+      tipo: 'info',
+      mensagem: `Solicitação aceita via ${canalAtivo === 'email' ? 'E-mail' : 'WhatsApp'} para ${destinatario.trim()}; entrega não confirmada.`,
       });
       setDestinatario('');
       setCanalAtivo(null);
@@ -185,9 +185,15 @@ export default function BotoesControleViagem({
             background:
               statusEnvio.tipo === 'success'
                 ? 'rgba(16, 124, 16, 0.12)'
-                : 'rgba(197, 15, 31, 0.12)',
+                : statusEnvio.tipo === 'error'
+                  ? 'rgba(197, 15, 31, 0.12)'
+                  : 'rgba(202, 117, 0, 0.12)',
             color:
-              statusEnvio.tipo === 'success' ? 'var(--accent-secondary)' : 'var(--accent-danger)',
+              statusEnvio.tipo === 'success'
+                ? 'var(--accent-secondary)'
+                : statusEnvio.tipo === 'error'
+                  ? 'var(--accent-danger)'
+                  : 'var(--accent-warning)',
           }}
         >
           {statusEnvio.mensagem}

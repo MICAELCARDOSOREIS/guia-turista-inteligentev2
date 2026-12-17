@@ -5,6 +5,16 @@ import 'leaflet/dist/leaflet.css';
 import { calcularCustosApi } from '../services/api';
 import BotoesControleViagem from './BotoesControleViagem';
 
+function escapeHtml(valor) {
+  return String(valor ?? '').replace(/[&<>"']/g, (caractere) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  })[caractere]);
+}
+
 export default function MapaRota({
   roteiro,
   userId,
@@ -122,12 +132,15 @@ export default function MapaRota({
     }
 
     // Marcadores de postos ANP (pop-up ativado exclusivamente por clique via bindPopup, sem hover tooltip)
-    const postosAnp =
-      roteiro.paradas_recarga?.length > 0 ? roteiro.paradas_recarga : roteiro.postos_anp || [];
-
+    const vistos = new Set();
+    const postosAnp = [...(roteiro.paradas_recarga || []), ...(roteiro.postos_anp || [])];
     postosAnp.forEach((p) => {
-      const isEl = p.tipo?.includes('Eletroposto');
-      const iconeHtml = isEl ? '⚡' : '⛽';
+      if (p.lat == null || p.lon == null || !Number.isFinite(Number(p.lat)) || !Number.isFinite(Number(p.lon))) return;
+      const chave = p.cnpj || `${p.lat},${p.lon},${p.fonte}`;
+      if (vistos.has(chave)) return;
+      vistos.add(chave);
+      const estabelecimentoAnp = p.fonte === 'ANP';
+      const iconeHtml = p.tipo?.includes('recarga') ? '⚡' : '⛽';
       const customIcon = L.divIcon({
         className: 'custom-map-icon',
         html: `<div style="background:var(--bg-secondary); border:2px solid var(--accent-warning); border-radius:50%; width:28px; height:28px; display:flex; align-items:center; justify-content:center; font-size:14px; box-shadow:var(--shadow-md);">${iconeHtml}</div>`,
@@ -141,13 +154,17 @@ export default function MapaRota({
 
       const popupHtml = `
         <div class="posto-anp-popup" style="min-width:210px; line-height:1.45;">
-          <strong>${p.nome || p.razao_social || 'Posto ANP'}</strong><br/>
-          ${p.razao_social ? `<span><b>Razão Social:</b> ${p.razao_social}</span><br/>` : ''}
-          <span><b>CNPJ:</b> ${p.cnpj || 'Não informado'}</span><br/>
-          <span><b>Avaliação:</b> ${p.avaliacao != null ? `⭐ ${p.avaliacao}` : 'N/A'}</span><br/>
-          <span><b>Tempo de autorização ANP:</b> ${p.tempo_autorizacao_anp != null && p.tempo_autorizacao_anp > 0 ? `${p.tempo_autorizacao_anp} anos` : 'Não informado'}${p.autorizacao_anp ? ` (${p.autorizacao_anp})` : ''}</span><br/>
-          <span><b>Combustíveis:</b> ${combustiveisTexto}</span>
-          ${p.tipo ? `<br/><small>${p.tipo}${p.tempo_estimado_min != null ? ` • ${p.tempo_estimado_min} min` : ''}${p.reserva_restante_pct != null ? ` • Reserva ${p.reserva_restante_pct}%` : ''}</small>` : ''}
+          <strong>${escapeHtml(p.nome || p.razao_social || 'Parada de viagem')}</strong><br/>
+          ${estabelecimentoAnp
+            ? `<span><b>Cadastro:</b> API oficial da ANP</span><br/>
+               ${p.cnpj ? `<span><b>CNPJ:</b> ${escapeHtml(p.cnpj)}</span><br/>` : ''}
+               ${p.endereco ? `<span><b>Endereço:</b> ${escapeHtml(p.endereco)}</span><br/>` : ''}
+               <span><b>Município:</b> ${escapeHtml(p.municipio || '')}${p.uf ? `/${escapeHtml(p.uf)}` : ''}</span><br/>
+               <span><b>Produtos:</b> ${escapeHtml(combustiveisTexto)}</span>
+               ${p.distribuidora ? `<br/><span><b>Distribuidora:</b> ${escapeHtml(p.distribuidora)}</span>` : ''}
+               ${p.data_publicacao ? `<br/><small>Publicação ANP: ${escapeHtml(p.data_publicacao)}</small>` : ''}`
+            : '<span>Local estimado para planejar a parada; não representa um estabelecimento confirmado.</span>'}
+          <br/><small>${escapeHtml(p.tipo || '')}${p.tempo_estimado_min != null ? ` • ${escapeHtml(p.tempo_estimado_min)} min estimados` : ''}${p.reserva_restante_pct != null ? ` • Reserva ${escapeHtml(p.reserva_restante_pct)}%` : ''}</small>
         </div>
       `;
 
@@ -185,6 +202,7 @@ export default function MapaRota({
     valor?.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) ?? '—';
   const paradas = roteiro.paradas_recarga?.length || 0;
   const desnivel = altimetria?.desnivel_liquido_m;
+  const diagnosticoAnp = roteiro.diagnostico_anp;
   return (
     <div className="card route-box">
       <div className="metrics">
@@ -209,6 +227,15 @@ export default function MapaRota({
         )}
       </div>
       <div ref={mapRef} className="map-container" role="region" aria-label="Mapa do trajeto" />
+      {diagnosticoAnp && (
+        <small role="status">
+          {diagnosticoAnp.status === 'indisponivel'
+            ? 'Consulta à API oficial da ANP indisponível. Paradas estimadas não indicam estabelecimentos reais.'
+            : diagnosticoAnp.status === 'consultado'
+              ? 'Cadastros oficiais consultados nos municípios de origem e destino; a ANP não fornece avaliações ou dados de eletropostos.'
+              : 'Dados da ANP não consultados: informe município e UF para a busca oficial.'}
+        </small>
+      )}
       <BotoesControleViagem
         roteiro={roteiro}
         userId={userId}

@@ -159,6 +159,7 @@ async def gerar_guia_ia_stream_async(
     atrativos: list[str] | None = None,
     gastronomia: list[str] | None = None,
     idioma: str | None = None,
+    diagnostico_out: dict[str, Any] | None = None,
 ) -> AsyncGenerator[str, None]:
     """Gera o guia em blocos progressivos assíncronos para consumo via Server-Sent Events (SSE)."""
     clima = clima_info or {"temperatura": 28.0, "condicao": "Céu claro"}
@@ -166,8 +167,11 @@ async def gerar_guia_ia_stream_async(
     gas = gastronomia or []
     codigo_idioma = normalizar_idioma(idioma)
 
-    # Se houver chave Gemini, tentamos a API com streaming SSE
+    diagnostico = diagnostico_out if diagnostico_out is not None else {}
+    motivo_fallback = "chave_nao_configurada"
+
     if settings.GEMINI_API_KEY:
+        emitiu_texto = False
         try:
             url = (
                 f"https://generativelanguage.googleapis.com/v1beta/models/"
@@ -186,7 +190,6 @@ async def gerar_guia_ia_stream_async(
             async with httpx.AsyncClient(timeout=15.0) as client:
                 async with client.stream("POST", url, json=payload) as response:
                     if response.status_code == 200:
-                        emitiu_texto = False
                         async for linha in response.aiter_lines():
                             linha_limpa = linha.strip()
                             if not linha_limpa.startswith("data:"):
@@ -203,13 +206,39 @@ async def gerar_guia_ia_stream_async(
                                 emitiu_texto = True
                                 yield texto_chunk
                         if emitiu_texto:
+                            diagnostico.update({
+                                "provedor": "gemini",
+                                "modelo": settings.GEMINI_MODEL,
+                                "status": "online",
+                                "idioma": codigo_idioma,
+                            })
                             return
                     else:
-                        logger.warning("Gemini stream retornou status %s", response.status_code)
-        except Exception as exc:
-            logger.warning("Falha no stream Gemini (%s); ativando fallback determinístico.", exc)
+                        motivo_fallback = f"http_{response.status_code}"
+                        logger.warning("Gemini stream retornou status HTTP %s.", response.status_code)
+        except (httpx.HTTPError, ValueError) as exc:
+            motivo_fallback = "falha_de_rede_ou_resposta"
+            logger.warning("Falha no stream Gemini (%s).", type(exc).__name__)
 
-    # Fallback ultra-rápido transmitindo em chunks progressivos via SSE
+        if emitiu_texto:
+            diagnostico.update({
+                "provedor": "gemini",
+                "modelo": settings.GEMINI_MODEL,
+                "status": "resposta_parcial",
+                "motivo": motivo_fallback,
+                "idioma": codigo_idioma,
+            })
+            return
+        if motivo_fallback == "chave_nao_configurada":
+            motivo_fallback = "resposta_vazia"
+
+    diagnostico.update({
+        "provedor": "local",
+        "modelo": "gerador_local",
+        "status": "contingencia",
+        "motivo": motivo_fallback,
+        "idioma": codigo_idioma,
+    })
     paragrafos = _montar_guia_deterministico(
         destino, dias_estadia, estilo_viagem, clima, atr, gas, idioma=codigo_idioma
     )
@@ -230,6 +259,7 @@ async def gerar_guia_ia_async(
     """Geração direta não-streaming para compor a resposta consolidada de /planejar."""
     codigo_idioma = normalizar_idioma(idioma)
     chunks = []
+    diagnostico: dict[str, Any] = {}
     async for chunk in gerar_guia_ia_stream_async(
         destino,
         dias_estadia,
@@ -238,17 +268,16 @@ async def gerar_guia_ia_async(
         atrativos,
         gastronomia,
         idioma=codigo_idioma,
+        diagnostico_out=diagnostico,
     ):
         chunks.append(chunk)
 
     texto = "".join(chunks)
-    diag = {
-        "modelo": settings.GEMINI_MODEL if settings.GEMINI_API_KEY else "FastAPI Engine Offline",
+    diagnostico.update({
         "tokens_estimados": len(texto.split()),
-        "status": "online" if settings.GEMINI_API_KEY else "modo_resiliente_ativo",
         "idioma": codigo_idioma,
-    }
-    return texto, diag
+    })
+    return texto, diagnostico
 
 
 def _montar_resposta_chat_deterministica(
@@ -300,6 +329,7 @@ async def conversar_guia_ia_async(
     codigo_idioma = normalizar_idioma(idioma)
     hist = historico or []
     gas = gastronomia or []
+    motivo_fallback = "chave_nao_configurada"
 
     if settings.GEMINI_API_KEY:
         try:
@@ -326,14 +356,20 @@ async def conversar_guia_ia_async(
                     texto_ia = _extrair_texto_candidato(data).strip()
                     if texto_ia:
                         diag = {
+                            "provedor": "gemini",
                             "modelo": settings.GEMINI_MODEL,
                             "tokens_estimados": len(texto_ia.split()),
                             "status": "online",
                             "idioma": codigo_idioma,
                         }
                         return texto_ia, codigo_idioma, diag
-        except Exception:
-            pass
+                    motivo_fallback = "resposta_vazia"
+                else:
+                    motivo_fallback = f"http_{response.status_code}"
+                    logger.warning("Gemini chat retornou status HTTP %s.", response.status_code)
+        except (httpx.HTTPError, ValueError) as exc:
+            motivo_fallback = "falha_de_rede_ou_resposta"
+            logger.warning("Falha na chamada do Gemini chat (%s).", type(exc).__name__)
 
     resposta = _montar_resposta_chat_deterministica(
         destino=destino,
@@ -344,9 +380,11 @@ async def conversar_guia_ia_async(
         codigo_idioma=codigo_idioma,
     )
     diag = {
-        "modelo": "FastAPI Engine Offline",
+        "provedor": "local",
+        "modelo": "gerador_local",
         "tokens_estimados": len(resposta.split()),
-        "status": "modo_resiliente_ativo",
+        "status": "contingencia",
+        "motivo": motivo_fallback,
         "idioma": codigo_idioma,
     }
     return resposta, codigo_idioma, diag

@@ -20,7 +20,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const item = $input.first().json;\nconst body = item.body || item;\nconst canal = (body.canal || 'email').toLowerCase();\nconst destino = body.destino || 'Destino Turístico';\nconst destinatario = body.destinatario || '';\nconst guia = body.guia_texto || 'Seu roteiro personalizado está pronto.';\nconst idioma = body.idioma || 'pt-BR';\n\nconst htmlTransacional = `\n  <div style=\"font-family: Arial, sans-serif; max-width: 640px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;\">\n    <div style=\"background: #0284c7; color: #ffffff; padding: 20px;\">\n      <h2 style=\"margin: 0;\">🧭 Guia do Turista Inteligente</h2>\n      <p style=\"margin: 4px 0 0;\">Roteiro Personalizado • ${destino} (${idioma})</p>\n    </div>\n    <div style=\"padding: 20px; color: #1e293b; line-height: 1.6;\">\n      <pre style=\"white-space: pre-wrap; font-family: inherit;\">${guia}</pre>\n    </div>\n  </div>\n`;\n\nconst textoWhatsapp = `🧭 *Guia do Turista Inteligente*\\n📍 *Destino:* ${destino} (${idioma})\\n\\n${guia}`;\n\nreturn [{ json: { canal, destino, destinatario, htmlTransacional, textoWhatsapp } }];"
+        "jsCode": "const item = $input.first().json;\nconst body = item.body || item;\nconst canal = (body.canal || 'email').toLowerCase();\nconst destino = body.destino || 'Destino Turístico';\nconst destinatario = body.destinatario || '';\nconst guia = body.guia_texto || 'Seu roteiro personalizado está pronto.';\nconst idioma = body.idioma || 'pt-BR';\nconst whatsappApiConfigurada = Boolean($env.WHATSAPP_API_URL);\n\nconst htmlTransacional = `\n  <div style=\"font-family: Arial, sans-serif; max-width: 640px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;\">\n    <div style=\"background: #0284c7; color: #ffffff; padding: 20px;\">\n      <h2 style=\"margin: 0;\">🧭 Guia do Turista Inteligente</h2>\n      <p style=\"margin: 4px 0 0;\">Roteiro Personalizado • ${destino} (${idioma})</p>\n    </div>\n    <div style=\"padding: 20px; color: #1e293b; line-height: 1.6;\">\n      <pre style=\"white-space: pre-wrap; font-family: inherit;\">${guia}</pre>\n    </div>\n  </div>\n`;\n\nconst textoWhatsapp = `🧭 *Guia do Turista Inteligente*\\n📍 *Destino:* ${destino} (${idioma})\\n\\n${guia}`;\n\nreturn [{ json: { canal, destino, destinatario, htmlTransacional, textoWhatsapp, whatsappApiConfigurada } }];"
       },
       "id": "desp-node-02",
       "name": "Formatar Conteúdo Transacional",
@@ -61,7 +61,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.WHATSAPP_API_URL || 'https://api.whatsapp.local/send' }}",
+        "url": "={{ $env.WHATSAPP_API_URL }}",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ to: $json.destinatario, message: $json.textoWhatsapp }) }}"
@@ -71,6 +71,34 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [940, 420]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "leftValue": "={{ $json.whatsappApiConfigurada }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "equals" }
+            }
+          ]
+        }
+      },
+      "id": "desp-node-05",
+      "name": "WhatsApp configurado?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [920, 580]
+    },
+    {
+      "parameters": {
+        "errorMessage": "WHATSAPP_API_URL não configurada; nenhuma mensagem foi enviada."
+      },
+      "id": "desp-node-06",
+      "name": "Interromper sem provedor WhatsApp",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [1180, 660]
     }
   ],
   "connections": {
@@ -83,7 +111,13 @@
     "Canal é E-mail?": {
       "main": [
         [{ "node": "Gmail / Resend - Enviar HTML", "type": "main", "index": 0 }],
-        [{ "node": "WhatsApp API - Enviar Mensagem", "type": "main", "index": 0 }]
+        [{ "node": "WhatsApp configurado?", "type": "main", "index": 0 }]
+      ]
+    },
+    "WhatsApp configurado?": {
+      "main": [
+        [{ "node": "WhatsApp API - Enviar Mensagem", "type": "main", "index": 0 }],
+        [{ "node": "Interromper sem provedor WhatsApp", "type": "main", "index": 0 }]
       ]
     }
   },

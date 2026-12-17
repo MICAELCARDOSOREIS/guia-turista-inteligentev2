@@ -9,7 +9,7 @@
 ---
 
 ## 🎯 Objetivo da Fala de Micael
-Apresentar a visão arquitetural do pipeline orientado a eventos, a montagem dos nós no n8n, a configuração do nó Webhook imediato (HTTP 200), o isolamento de credenciais na nuvem e o status de publicação ativa do workflow.
+Apresentar a visão do pipeline orientado a eventos e os workflows versionados. Separar o aceite do webhook da execução e da entrega; ativação e credenciais na nuvem ainda precisam de verificação.
 
 ---
 
@@ -18,7 +18,7 @@ Apresentar a visão arquitetural do pipeline orientado a eventos, a montagem dos
 ### 1. Abertura e Visão Geral da Arquitetura (1 min)
 > *"Boa noite, professor Maykol e colegas. Na Unidade II, nós construímos uma API de alta performance em FastAPI. Agora, na Unidade III, o nosso desafio foi dar vida e automação a essa arquitetura, integrando o cadastro de novos pontos turísticos a um pipeline reativo de eventos no n8n Cloud.*
 >
-> *Como Workflow Engineer, minha responsabilidade foi estruturar o workflow visual, organizar as conexões entre os nós, isolar credenciais de IA e manter o pipeline publicado e ativo para receber eventos em tempo real."*
+> *Como Workflow Engineer, minha responsabilidade foi estruturar o workflow e organizar as conexões entre os nós. As credenciais e a ativação na instância n8n são configurações externas que ainda precisam ser confirmadas."*
 
 ### 2. Demonstração dos Nós no n8n (3 min)
 *(Abrir a tela do n8n em `https://n8n-363358277608.us-west1.run.app/` e dar zoom no fluxo)*
@@ -31,13 +31,13 @@ Apresentar a visão arquitetural do pipeline orientado a eventos, a montagem dos
 > 4. ***Nó 4: IF Node (Bifurcação Climática):*** *Avalia se a temperatura atual é $\ge 32^\circ\text{C}$ OU se há precipitação $> 0\text{ mm}$.*
 > 5. ***Nós 5a e 5b (Google Gemini AI):*** *Dois nós de inteligência artificial especializados para gerar recomendações estritas em 3 linhas conforme o tempo esteja adverso ou favorável.*
 
-### 3. Publicação Ativa e Gestão de Credenciais (2 min)
-> *"Um ponto crítico avaliado na rubrica é a segurança de credenciais e a disponibilidade:*
+### 3. Publicação e Gestão de Credenciais (estado a validar)
+> *"Um ponto crítico é separar o workflow versionado da configuração da instância:*
 >
-> - *As chaves de API do Google Gemini não ficam expostas no código nem nos nós; elas ficam armazenadas no cofre seguro de credenciais do n8n Cloud (`Google Gemini(PaLM) API`).*
-> - *O fluxo está com o botão **Active** ligado, operando em produção no endpoint `/webhook/turismo-novo-ponto`.*
+> - *O JSON do workflow não contém a chave Gemini; a credencial precisa ser criada e selecionada no cofre da instância n8n.*
+> - *A ativação do workflow e sua execução no endpoint de produção ainda não foram verificadas. Um `200` do webhook confirma apenas o aceite configurado, não o processamento ou a entrega.*
 >
-> *Agora eu passo a palavra para o **Carlos**, que mostrará como o backend FastAPI despacha esses eventos de forma assíncrona."*
+> *Se a instância e as credenciais forem validadas, mostro a execução. Caso contrário, apresento o arquivo do workflow e identifico a validação como pendente."*
 
 ---
 

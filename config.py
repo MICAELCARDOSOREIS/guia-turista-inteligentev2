@@ -11,7 +11,7 @@ PORT: int = 8001
 GEMINI_KEY: str = os.getenv("GEMINI_API_KEY", "")
 GOOGLE_CLIENT_ID: str = os.getenv(
     "GOOGLE_CLIENT_ID",
-    "776335673676-dk7od4ljhh43bio4bppf94i8ou0u9v9i.apps.googleusercontent.com",
+    "",
 )
 
 # Caminhos de arquivos estáticos e bases de dados JSON

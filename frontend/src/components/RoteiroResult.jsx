@@ -39,7 +39,7 @@ function separarDias(texto) {
   return { dias, abertura };
 }
 
-function Diario({ texto, idioma, streaming }) {
+function Diario({ texto, idioma, streaming, diagnostico }) {
   const [indice, selecionar] = useState(0);
   const { dias, abertura } = separarDias(texto);
   const atual = dias[indice] ? indice : 0;
@@ -56,6 +56,17 @@ function Diario({ texto, idioma, streaming }) {
         </div>
       )}
       {streaming && <small role="status">Preparando as dicas…</small>}
+      {!streaming && (
+        <small role="status">
+          {diagnostico?.provedor === 'gemini'
+            ? diagnostico.status === 'online'
+              ? `Resposta gerada pelo Gemini (${diagnostico.modelo}).`
+              : 'Resposta parcial do Gemini; a conexão foi interrompida.'
+            : diagnostico?.provedor === 'local'
+              ? `Resposta local de contingência (${diagnostico.motivo || 'motivo não informado'}).`
+              : 'Origem desta resposta não confirmada.'}
+        </small>
+      )}
       <article key={atual} aria-label={dias[atual]?.nome || 'Guia de viagem'}>
         {atual === 0 && abertura.map((p, i) => <p key={i}>{p}</p>)}
         {linhas.map((p, i) => {
@@ -82,6 +93,7 @@ export default function RoteiroResult(props) {
     roteiro,
     textoGuiaStream,
     streamingGuia,
+    diagnosticoGuiaStream,
     onAlternarVisita,
     idioma = 'pt-BR',
     userId,
@@ -174,6 +186,7 @@ export default function RoteiroResult(props) {
             texto={textoGuiaStream || guia || ''}
             idioma={roteiro.idioma || idioma}
             streaming={streamingGuia}
+            diagnostico={diagnosticoGuiaStream || roteiro.diagnostico_ia}
           />
         </section>
         {locais && (

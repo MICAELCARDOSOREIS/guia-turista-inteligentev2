@@ -620,7 +620,7 @@
         <div class="kpi-strip">
           <div><div class="k-num">&lt; 800 ms</div><div class="k-lbl">Latência <code>/planejar</code></div></div>
           <div><div class="k-num">90</div><div class="k-lbl">Testes aprovados</div></div>
-          <div><div class="k-num">4 fluxos</div><div class="k-lbl">n8n Cloud ativo</div></div>
+          <div><div class="k-num">4 fluxos</div><div class="k-lbl">workflows versionados</div></div>
         </div>
       </div>
       <span class="slide-num">02 / 15</span>
@@ -648,8 +648,8 @@
           <div class="t-desc">Tokens Fluent 2 Web, contraste validado e suíte <code>AccessibilityFluent.test.jsx</code>.</div>
         </div>
         <div class="tile-navy">
-          <div class="t-title">Sessão Híbrida</div>
-          <div class="t-desc">Modo Visitante (TTL 2h) preserva o login Google em <code>guia_turista_saved_google_user</code>.</div>
+          <div class="t-title">OAuth Google</div>
+          <div class="t-desc">Google Identity Services + validação do ID token no backend. Client ID e teste com conta real ainda precisam ser confirmados.</div>
         </div>
         <div class="tile-gray">
           <div class="t-title">13 Testes Vitest</div>
@@ -660,7 +660,7 @@
     </section>
 
     <!-- SLIDE 4: MAPA & INTERAÇÃO -->
-    <section class="slide layout-project" data-title="Mapa & Interação" data-note="No mapa Leaflet (MapaRota.jsx), exibimos o traçado OSRM e marcadores de postos. Ao clicar em um posto, abre o pop-up regulatório da ANP com CNPJ, razão social, combustíveis e rank. Também temos Chat IA multilíngue e despacho WhatsApp/E-mail.">
+    <section class="slide layout-project" data-title="Mapa & Interação" data-note="No mapa Leaflet (MapaRota.jsx), exibimos o traçado OSRM e marcadores de revendedores consultados na API oficial da ANP. O pop-up mostra apenas campos cadastrais fornecidos pela ANP; não há rank ou avaliação. O despacho solicita envio por WhatsApp/e-mail, mas não confirma a entrega.">
       <div class="white-panel" style="padding: 40px 32px;">
         <div class="eyebrow">Experiência</div>
         <div class="h-section">Mapa &amp;<br/>Interação</div>
@@ -670,7 +670,7 @@
             <div class="feature-icon">
               <svg viewBox="0 0 24 24"><path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg>
             </div>
-            <div><div class="h-sub" style="font-size:14px;">Pop-up ANP por Clique</div><p class="body-txt" style="font-size:12.5px;">CNPJ, razão social, combustíveis e rank regulatório direto no Leaflet.</p></div>
+            <div><div class="h-sub" style="font-size:14px;">Consulta ANP por Clique</div><p class="body-txt" style="font-size:12.5px;">Dados cadastrais oficiais, como CNPJ, razão social e produtos; sem nota ou rank.</p></div>
           </div>
           <div class="feature-item">
             <div class="feature-icon">
@@ -682,7 +682,7 @@
             <div class="feature-icon">
               <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             </div>
-            <div><div class="h-sub" style="font-size:14px;">GPX 1.1 &amp; Despacho</div><p class="body-txt" style="font-size:12.5px;">Exportação XML oficial e envio assíncrono para WhatsApp / E-mail.</p></div>
+            <div><div class="h-sub" style="font-size:14px;">GPX 1.1 &amp; Despacho</div><p class="body-txt" style="font-size:12.5px;">Exportação XML e solicitação assíncrona; entrega por WhatsApp / e-mail não confirmada.</p></div>
           </div>
         </div>
       </div>
@@ -738,11 +738,11 @@
     </section>
 
     <!-- SLIDE 6: DADOS, ANP & ALTIMETRIA -->
-    <section class="slide layout-value" data-title="ANP & Altimetria" data-note="Na camada de dados e engenharia energética, dimensionamos paradas aos 82% de autonomia mantendo 18% de margem de reserva, aplicamos ranqueamento ANP e penalização de até +25% no consumo em serras via Open-Elevation, com rateio para 1 a 8 passageiros.">
+    <section class="slide layout-value" data-title="ANP & Altimetria" data-note="A API oficial da ANP fornece dados cadastrais de revendedores, sem avaliações ou ranqueamento. Paradas calculadas por autonomia são estimativas, não estabelecimentos confirmados. O cálculo altimétrico usa Open-Elevation e o rateio cobre de 1 a 8 passageiros.">
       <div class="value-left">
         <div class="tile-gray">
           <div class="t-title">82% / 18% Reserva</div>
-          <div class="t-desc"><code>postos_service.py</code> projeta abastecimento ou recarga aos 82% de autonomia com dados ANP (CNPJ, combustíveis, rank).</div>
+          <div class="t-desc"><code>postos_service.py</code> consulta dados cadastrais publicados pela ANP. Paradas estimadas por autonomia são apresentadas separadamente e não recebem CNPJ.</div>
         </div>
         <div class="tile-gray">
           <div class="t-title">+25% em Aclive</div>
@@ -765,17 +765,17 @@
     </section>
 
     <!-- SLIDE 7: EDA & N8N CLOUD -->
-    <section class="slide layout-break" data-title="EDA & n8n Cloud" data-note="Na Arquitetura Orientada a Eventos, o FastAPI responde rápido e despacha via BackgroundTasks para o workflow ativo MEmQAS8Qq4C73uRA em n8n.usemicael.online, cobrindo novo ponto com Gemini 2.5 Flash, DLQ no Telegram, ChatOps e despacho multicanal.">
+    <section class="slide layout-break" data-title="EDA & n8n" data-note="O repositório contém workflows para turismo, DLQ, ChatOps e despacho. A ativação, as credenciais do n8n Cloud e a entrega nos canais não foram verificadas; o webhook de despacho confirma apenas o aceite da solicitação.">
       <div class="tile-gray" style="padding:36px; justify-content:space-between;">
         <div>
           <div class="eyebrow">Eventos Assíncronos</div>
           <div class="h-section" style="font-size:28px;">EDA &amp;<br/>n8n Cloud</div>
           <div class="rule"></div>
-          <p class="body-txt"><code>BackgroundTasks</code> desacopla a resposta HTTP do processamento assíncrono em <code>n8n.usemicael.online</code>.</p>
+          <p class="body-txt"><code>BackgroundTasks</code> desacopla a resposta HTTP do webhook n8n; a configuração do ambiente hospedado precisa ser validada.</p>
         </div>
         <div>
           <div class="h-sub">1. Turismo Novo Ponto</div>
-          <p class="body-txt" style="font-size:13px;">Webhook → Open-Meteo → nó <code>IF</code> (&ge; 32°C ou chuva) → <strong>Gemini 2.5 Flash</strong>.</p>
+          <p class="body-txt" style="font-size:13px;">Workflow definido: Webhook → Open-Meteo → decisão climática → Gemini. Credencial e execução real pendentes de validação.</p>
         </div>
       </div>
       <div class="break-right">
@@ -786,11 +786,11 @@
           </div>
           <div style="margin-top:14px;">
             <div class="h-sub">3. ChatOps Telegram &amp; 4. Despacho Multicanal</div>
-            <p class="body-txt" style="font-size:13px;">Comandos <code>/status</code>, <code>/uptime</code>, <code>/telemetria</code>, <code>/testardlq</code> (<code>X-Support-Key</code>) + roteamento WhatsApp/E-mail.</p>
+            <p class="body-txt" style="font-size:13px;">Workflows previstos para ChatOps/Telegram e despacho. Credenciais Telegram/e-mail e provedor WhatsApp precisam ser configurados e testados.</p>
           </div>
         </div>
         <div class="navy-panel" style="padding:22px 28px; text-align:center;">
-          <div style="font-family:var(--mono); font-size:16px; font-weight:700; letter-spacing:0.08em;">WORKFLOW ATIVO · MEmQAS8Qq4C73uRA</div>
+          <div style="font-family:var(--mono); font-size:16px; font-weight:700; letter-spacing:0.08em;">CONFIGURAÇÃO EM PRODUÇÃO · NÃO VERIFICADA</div>
         </div>
       </div>
       <span class="slide-num">07 / 15</span>
@@ -900,7 +900,7 @@
     </section>
 
     <!-- SLIDE 11: EVIDÊNCIAS VISUAIS -->
-    <section class="slide layout-3col" data-title="Evidências Visuais" data-note="Aqui estão as capturas reais da aplicação em 1440x900: o pop-up ANP por clique no Leaflet, o chat multilíngue com Gemini em en-US e os logs do FastAPI registrando BackgroundTasks 202 Accepted.">
+    <section class="slide layout-3col" data-title="Evidências Visuais" data-note="As capturas de ANP e chat existentes são referências visuais antigas, não comprovam a resposta atual do provedor nem dados atuais da API. As evidências de OAuth real, credenciais hospedadas e entrega multicanal continuam pendentes.">
       <div style="display:flex; justify-content:space-between; align-items:flex-end;">
         <div>
           <div class="eyebrow">Seção 6 · Mídias de Comprovação</div>
@@ -912,11 +912,11 @@
       <div class="evid-grid">
         <div class="evid-card">
           <img src="../evidencias/evidencia-04-mapa-postos-anp-clique.png" alt="Evidência 04 - Mapa Postos ANP" />
-          <div class="evid-cap">Evidência 04 · Pop-up ANP por clique no Leaflet (CNPJ, nota, autorização, combustíveis)</div>
+          <div class="evid-cap">Referência visual antiga · atualizar com dados oficiais ANP; não exibe nota ou rank regulatório</div>
         </div>
         <div class="evid-card">
           <img src="../evidencias/evidencia-05-chat-gemini-multilingue.png" alt="Evidência 05 - Chat Gemini Multilíngue" />
-          <div class="evid-cap">Evidência 05 · Chat Gemini em en-US preservando Parque Nacional de Sete Cidades</div>
+          <div class="evid-cap">Referência visual antiga · atualizar incluindo diagnóstico do provedor (Gemini ou contingência local)</div>
         </div>
         <div class="evid-card">
           <img src="../evidencias/evidencia-07-terminal-fastapi-backgroundtasks.png" alt="Evidência 07 - Terminal FastAPI BackgroundTasks" />
@@ -924,13 +924,13 @@
         </div>
       </div>
       <p class="body-txt" style="margin-top:12px; font-size:12.5px;">
-        <strong>Evidências externas (n8n Cloud / Telegram / E-mail-WhatsApp):</strong> <code>evidencia-01</code> (workflows ativos), <code>evidencia-02</code> (alerta DLQ), <code>evidencia-03</code> (ChatOps <code>/status</code>) e <code>evidencia-06</code> (entrega multicanal).
+        <strong>Validações externas pendentes:</strong> ativação e credenciais no n8n, teste OAuth com conta real e entrega comprovada por Telegram, e-mail ou WhatsApp. O aceite HTTP <code>202</code> não comprova entrega.
       </p>
       <span class="slide-num">12 / 15</span>
     </section>
 
     <!-- SLIDE 12: DIVISÃO DA EQUIPE & RUBRICA -->
-    <section class="slide layout-3col" data-title="Equipe & Rubrica" data-note="Dividimos a entrega entre os 4 integrantes cobrindo 100% da rubrica de 10 pontos: Carlos na camada ANP, Maria Clara no Chat Gemini e i18n, Micael no N8NService, despacho e DLQ/ChatOps, e Roger em QA, testes e evidências.">
+    <section class="slide layout-3col" data-title="Equipe & Rubrica" data-note="A equipe dividiu a implementação dos critérios entre ANP, chat, despacho e QA. A existência de código/workflows não substitui validação de credenciais e evidência ponta a ponta.">
       <div>
         <div class="eyebrow">Matriz de Responsabilidades &amp; Avaliação</div>
         <div class="h-section" style="font-size:26px;">Divisão da Equipe &amp; Rubrica (10,0 pts)</div>
@@ -940,9 +940,9 @@
           <tr><th>Critério Avaliativo</th><th>Responsável</th><th>Peso</th><th>Máx.</th></tr>
         </thead>
         <tbody>
-          <tr><td>Consulta e Sugestão de Postos ANP (CNPJ, nota e combustíveis)</td><td>Carlos</td><td>20%</td><td>2,0 pts</td></tr>
-          <tr><td>Chat Interativo com Gemini e i18n (11 idiomas)</td><td>Maria Clara</td><td>20%</td><td>2,0 pts</td></tr>
-          <tr><td>Despacho Multicanal via n8n (BackgroundTasks E-mail / WhatsApp)</td><td>Micael</td><td>20%</td><td>2,0 pts</td></tr>
+          <tr><td>Consulta de dados cadastrais de revendedores na ANP</td><td>Carlos</td><td>20%</td><td>2,0 pts</td></tr>
+          <tr><td>Chat IA multilíngue com indicação da origem da resposta</td><td>Maria Clara</td><td>20%</td><td>2,0 pts</td></tr>
+          <tr><td>Solicitação assíncrona de despacho (entrega a confirmar)</td><td>Micael</td><td>20%</td><td>2,0 pts</td></tr>
           <tr><td>DLQ Silenciosa e ChatOps via Telegram (/status, X-Support-Key)</td><td>Micael / Roger</td><td>15%</td><td>1,5 pts</td></tr>
           <tr><td>Mídias de Ilustração e Evidências Visuais (docs/evidencias/)</td><td>Roger / Equipe</td><td>15%</td><td>1,5 pts</td></tr>
           <tr><td>Qualidade de Código e Testes Automatizados (Pydantic v2, 90 testes)</td><td>Roger / Equipe</td><td>10%</td><td>1,0 pt</td></tr>
@@ -951,7 +951,7 @@
       <div class="team-grid">
         <div class="team-card"><h4>Maria Clara</h4><p>Frontend React 19, Leaflet ANP, ChatRoteiro, i18n (11 idiomas), Fluent 2 / WCAG 2.2 AA.</p></div>
         <div class="team-card"><h4>Micael</h4><p><code>N8NService</code>, <code>BackgroundTasks</code>, workflows <code>n8n/</code>, DLQ e ChatOps Telegram.</p></div>
-        <div class="team-card"><h4>Carlos</h4><p>Ranqueamento ANP (<code>postos_service.py</code>), Pydantic v2, Open-Elevation e custos.</p></div>
+        <div class="team-card"><h4>Carlos</h4><p>Consulta de dados cadastrais ANP (<code>postos_service.py</code>), Pydantic v2, Open-Elevation e custos.</p></div>
         <div class="team-card"><h4>Roger</h4><p>Suítes <code>pytest</code> (77) + <code>vitest</code> (13), SSE, GPX 1.1, Prometheus e evidências.</p></div>
       </div>
       <span class="slide-num">13 / 15</span>

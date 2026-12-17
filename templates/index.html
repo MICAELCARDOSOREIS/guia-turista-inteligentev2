@@ -31,6 +31,7 @@
       
       <!-- Container do Botão Google Renderizado Programaticamente -->
       <div style="display: flex; justify-content: center; flex-direction: column; align-items: center; gap: 12px;">
+        {% if client_id %}
         <div id="googleBtnContainer" style="min-height: 44px; width: 100%; max-width: 280px; display: flex; justify-content: center;">
           <!-- Fallback enquanto o script carrega -->
           <div id="g_id_onload"
@@ -47,6 +48,9 @@
                data-logo_alignment="left">
           </div>
         </div>
+        {% else %}
+        <p role="status">Login Google indisponível: configure GOOGLE_CLIENT_ID no servidor.</p>
+        {% endif %}
 
         <div style="margin-top: 0.8rem; border-top: 1px dashed var(--border-color); padding-top: 1rem; width: 100%; max-width: 280px;">
           <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.6rem;">Ambiente de Teste / Desenvolvimento:</p>
@@ -147,6 +151,13 @@
           <div id="detalhes-{{ v.id }}" class="viagem-detalhes hidden" onclick="event.stopPropagation()">
             <div class="secao-guia">
               <div class="secao-guia-header">🏛️ Guia Turístico & Culinária do Destino</div>
+              {% if v.diagnostico_ia is defined and v.diagnostico_ia and v.diagnostico_ia.get("provedor") == "gemini" %}
+              <small>Resposta gerada pelo Gemini ({{ v.diagnostico_ia.get("modelo", "modelo não informado") }}).</small>
+              {% elif v.diagnostico_ia is defined and v.diagnostico_ia and v.diagnostico_ia.get("provedor") == "local" %}
+              <small>Resposta local de contingência; Gemini não respondeu ({{ v.diagnostico_ia.get("motivo", "motivo não informado") }}).</small>
+              {% else %}
+              <small>Origem desta resposta não confirmada.</small>
+              {% endif %}
               <div class="guia-texto">{{ v.dicas_destino }}</div>
             </div>
           </div>

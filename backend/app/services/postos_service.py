@@ -1,12 +1,19 @@
-"""Serviço de cálculo de autonomia, consulta e ranqueamento regulatório ANP de postos."""
+"""Consulta de revendedores oficiais da ANP e cálculo de paradas estimadas."""
 
+import asyncio
 import math
+import logging
 from typing import Any
-from app.core.catalogo import (
-    POSTOS_ANP_CATALOGO,
-    REDES_POSTOS_COMBUSTAO,
-    REDES_POSTOS_EV,
-)
+
+import httpx
+
+from app.core.config import get_settings
+
+logger = logging.getLogger("app.services.anp")
+
+
+class ANPServiceUnavailable(RuntimeError):
+    """Falha na consulta ao serviço oficial de revendedores da ANP."""
 
 
 def _distancia_haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -19,13 +26,6 @@ def _distancia_haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) 
         + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(dlon / 2) ** 2
     )
     return 2 * r * math.asin(min(1.0, math.sqrt(a)))
-
-
-def _calcular_score_regulatorio(posto: dict[str, Any]) -> float:
-    """Pontuação regulatória combinando avaliação de usuários e longevidade da autorização ANP."""
-    avaliacao = float(posto.get("avaliacao", 4.0))
-    tempo_anp = int(posto.get("tempo_autorizacao_anp", 1))
-    return round(avaliacao * 20.0 + min(tempo_anp, 30) * 1.5, 2)
 
 
 def _distancia_minima_rota(
@@ -57,93 +57,113 @@ def _distancia_minima_rota(
     return melhor_dist, km_est
 
 
-def _formatar_posto_anp(
-    posto: dict[str, Any],
-    rank_regulatorio: int,
-    km_parada: float = 0.0,
-    tempo_estimado_min: int | None = None,
-    reserva_restante_pct: int = 18,
-) -> dict[str, Any]:
-    """Formata um registro de posto no contrato completo da API (eda-spec)."""
-    tipo_prop = posto.get("tipo_propulsao", "combustao")
-    tipo_label = "Eletroposto de Carga Rápida" if tipo_prop == "ev" else "Posto de Combustível Rodoviário"
-    tempo_padrao = 35 if tipo_prop == "ev" else 15
+def _coordenada(valor: Any) -> float | None:
+    if valor in (None, ""):
+        return None
+    try:
+        return float(valor)
+    except (TypeError, ValueError):
+        return None
+
+
+def _formatar_posto_anp(registro: dict[str, Any]) -> dict[str, Any]:
+    """Adapta somente os dados publicados pela API oficial da ANP."""
+    produtos = registro.get("produtos")
+    combustiveis = sorted({
+        item["produto"].strip()
+        for item in produtos or []
+        if isinstance(item, dict) and isinstance(item.get("produto"), str) and item["produto"].strip()
+    })
+    latitude = _coordenada(registro.get("latitude"))
+    longitude = _coordenada(registro.get("longitude"))
     return {
-        "km_parada": round(km_parada, 1),
-        "nome": posto["nome"],
-        "tipo": tipo_label,
-        "lat": round(float(posto["lat"]), 5),
-        "lon": round(float(posto["lon"]), 5),
-        "tempo_estimado_min": tempo_estimado_min if tempo_estimado_min is not None else tempo_padrao,
-        "reserva_restante_pct": reserva_restante_pct,
-        "cnpj": posto["cnpj"],
-        "razao_social": posto["razao_social"],
-        "avaliacao": float(posto["avaliacao"]),
-        "tempo_autorizacao_anp": int(posto["tempo_autorizacao_anp"]),
-        "combustiveis": list(posto["combustiveis"]),
-        "rodovia": posto["rodovia"],
-        "municipio": posto["municipio"],
-        "rank_regulatorio": rank_regulatorio,
-        "codigo_simp": posto.get("codigo_simp", ""),
-        "autorizacao_anp": posto.get("autorizacao_anp", ""),
-        "bandeira": posto.get("bandeira", ""),
-        "fonte_dados": posto.get("fonte_dados", "Dados Abertos ANP"),
+        "codigo_simp": registro.get("codigoSIMP"),
+        "nome": registro.get("razaoSocial") or "Revendedor cadastrado na ANP",
+        "tipo": "Posto de combustível (cadastro ANP)",
+        "lat": latitude,
+        "lon": longitude,
+        "cnpj": registro.get("cnpj") or None,
+        "razao_social": registro.get("razaoSocial") or None,
+        "combustiveis": combustiveis,
+        "municipio": registro.get("municipio"),
+        "uf": registro.get("uf"),
+        "endereco": registro.get("endereco"),
+        "distribuidora": registro.get("distribuidora") or None,
+        "data_publicacao": registro.get("dataPublicacao") or None,
+        "status_sigaf": registro.get("statusSIGAF") or None,
+        "data_obtencao": registro.get("dataObtencao") or None,
+        "origem_informacao": registro.get("origemInformacao") or None,
+        "fonte": "ANP",
     }
 
 
-def consultar_postos_anp_rota(
+async def consultar_postos_anp_municipio(
+    client: httpx.AsyncClient,
+    municipio: str,
+    uf: str | None = None,
+    limite: int = 100,
+) -> list[dict[str, Any]]:
+    """Consulta os cadastros publicados pela API pública da ANP para um município."""
+    settings = get_settings()
+    params: dict[str, str | int] = {"municipio": municipio, "numeropagina": 1}
+    if uf:
+        params["uf"] = uf.upper()
+    try:
+        response = await client.get(
+            f"{settings.ANP_API_BASE_URL.rstrip('/')}/combustivel",
+            params=params,
+            timeout=8.0,
+        )
+        response.raise_for_status()
+        payload = response.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        logger.warning("Consulta à API da ANP falhou para %s/%s: %s", municipio, uf, type(exc).__name__)
+        raise ANPServiceUnavailable("A consulta oficial da ANP falhou.") from exc
+
+    if not isinstance(payload, dict) or payload.get("succeeded") is not True:
+        logger.warning("API da ANP retornou resposta inválida para %s/%s.", municipio, uf)
+        raise ANPServiceUnavailable("A API oficial da ANP retornou uma resposta inválida.")
+    data = payload.get("data")
+    if not isinstance(data, list):
+        raise ANPServiceUnavailable("Formato de resposta não reconhecido na API da ANP.")
+    return [
+        _formatar_posto_anp(item)
+        for item in data[:limite]
+        if isinstance(item, dict)
+    ]
+
+
+async def consultar_postos_anp_rota(
+    client: httpx.AsyncClient,
     coordinates: list[list[float]] | None = None,
-    tipo_propulsao: str = "combustao",
-    rodovia: str | None = None,
-    municipio: str | None = None,
+    localidades: list[tuple[str, str]] | None = None,
     limite: int = 10,
     distancia_total_km: float | None = None,
 ) -> list[dict[str, Any]]:
-    """Consulta e ranqueia postos ANP ao longo da rota por conformidade regulatória e proximidade."""
-    candidatos = [
-        p for p in POSTOS_ANP_CATALOGO
-        if p.get("tipo_propulsao") == tipo_propulsao
-    ]
-
-    if rodovia:
-        rodovia_norm = rodovia.strip().lower()
-        candidatos = [p for p in candidatos if rodovia_norm in p["rodovia"].lower()]
-
-    if municipio:
-        mun_norm = municipio.strip().lower()
-        candidatos = [p for p in candidatos if mun_norm in p["municipio"].lower()]
-
-    if not candidatos:
+    """Consulta ANP nas localidades fornecidas e filtra pontos georreferenciados próximos à rota."""
+    unicas = list(dict.fromkeys((nome.strip(), uf.upper()) for nome, uf in localidades or [] if nome.strip()))
+    if not unicas:
         return []
 
-    avaliados: list[tuple[float, float, float, dict[str, Any]]] = []
-    for p in candidatos:
-        score = _calcular_score_regulatorio(p)
-        if coordinates and len(coordinates) > 0:
-            dist_rota, km_est = _distancia_minima_rota(p["lat"], p["lon"], coordinates, distancia_total_km)
-        else:
-            dist_rota, km_est = 0.0, 0.0
-        avaliados.append((dist_rota, score, km_est, p))
-
-    # Se houver coordenadas, filtramos apenas postos realmente ao longo da rodovia (corredor de 6 km)
-    if coordinates and len(coordinates) > 0:
-        avaliados = [item for item in avaliados if item[0] <= 6.0]
-        if not avaliados:
-            return []
-
-    # Ordena pelo maior score regulatório (desempate por menor distância até a rota)
-    avaliados.sort(key=lambda item: (-item[1], item[0]))
-
-    resultado: list[dict[str, Any]] = []
-    for idx, (_dist, _score, km_est, posto) in enumerate(avaliados[:limite], start=1):
-        resultado.append(
-            _formatar_posto_anp(
-                posto=posto,
-                rank_regulatorio=idx,
-                km_parada=km_est,
+    consultas = await asyncio.gather(
+        *(consultar_postos_anp_municipio(client, municipio, uf) for municipio, uf in unicas)
+    )
+    candidatos = {posto["cnpj"]: posto for pagina in consultas for posto in pagina if posto.get("cnpj")}
+    resultado = []
+    for posto in candidatos.values():
+        if posto["lat"] is None or posto["lon"] is None:
+            continue
+        if coordinates:
+            distancia, km_rota = _distancia_minima_rota(
+                posto["lat"], posto["lon"], coordinates, distancia_total_km
             )
-        )
-    return resultado
+            if distancia > 6.0:
+                continue
+        else:
+            distancia, km_rota = 0.0, 0.0
+        resultado.append({**posto, "distancia_rota_km": round(distancia, 1), "km_parada": km_rota})
+    resultado.sort(key=lambda posto: posto["distancia_rota_km"])
+    return resultado[:limite]
 
 
 def calcular_paradas_autonomia(
@@ -151,31 +171,18 @@ def calcular_paradas_autonomia(
     tipo_propulsao: str = "combustao",
     autonomia_nominal_km: float = 500.0,
     coordinates: list[list[float]] | None = None,
+    postos_anp: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
-    """Projeta paradas necessárias antes da reserva (~18%) enriquecidas com dados e rank regulatório ANP."""
+    """Projeta pontos de parada; só anexa cadastro ANP quando existe um registro real próximo."""
     limite_seguro_km = max(autonomia_nominal_km * 0.82, 100.0)
-
     paradas: list[dict[str, Any]] = []
-    redes = REDES_POSTOS_EV if tipo_propulsao == "ev" else REDES_POSTOS_COMBUSTAO
-    tipo_label = "Eletroposto de Carga Rápida" if tipo_propulsao == "ev" else "Posto de Combustível Rodoviário"
     tempo_medio = 35 if tipo_propulsao == "ev" else 15
-    combustiveis_padrao = (
-        ["Carga Rápida DC 150kW", "Tipo 2 AC 22kW"]
-        if tipo_propulsao == "ev"
-        else ["Gasolina Comum", "Gasolina Aditivada", "Etanol", "Diesel S10"]
-    )
-
-    postos_rota = consultar_postos_anp_rota(
-        coordinates=coordinates,
-        tipo_propulsao=tipo_propulsao,
-        distancia_total_km=distancia_km,
-    )
+    tipo_label = "Ponto de recarga planejado" if tipo_propulsao == "ev" else "Parada de abastecimento planejada"
+    postos_rota = postos_anp or []
 
     km_acumulado = limite_seguro_km
-    indice = 0
 
     while km_acumulado < distancia_km:
-        nome_rede = redes[indice % len(redes)]
         frac = km_acumulado / max(distancia_km, 1.0)
 
         if coordinates and len(coordinates) > 1:
@@ -185,43 +192,35 @@ def calcular_paradas_autonomia(
             lat_p = -4.2736 + frac * 1.3
             lon_p = -41.7769 + frac * 0.8
 
-        # Seleciona o posto ANP ranqueado mais próximo do ponto de parada (dentro de 90 km)
+        # A ANP não cadastra eletropostos; não associe esses pontos a revendedores de combustível.
         posto_escolhido = None
         menor_dist = float("inf")
-        for p in postos_rota:
+        for p in (postos_rota if tipo_propulsao == "combustao" else []):
             d = _distancia_haversine_km(lat_p, lon_p, p["lat"], p["lon"])
             if d < menor_dist:
                 menor_dist = d
                 posto_escolhido = p
 
-        if posto_escolhido and menor_dist <= 90.0:
+        if posto_escolhido and menor_dist <= 25.0:
             paradas.append({
                 **posto_escolhido,
                 "km_parada": round(km_acumulado, 1),
-                "nome": f"{posto_escolhido['nome']} (km {int(km_acumulado)})",
+                "nome": posto_escolhido["nome"],
                 "tempo_estimado_min": tempo_medio,
                 "reserva_restante_pct": 18,
             })
         else:
             paradas.append({
                 "km_parada": round(km_acumulado, 1),
-                "nome": f"{nome_rede} (km {int(km_acumulado)})",
+                "nome": tipo_label,
                 "tipo": tipo_label,
                 "lat": round(lat_p, 5),
                 "lon": round(lon_p, 5),
                 "tempo_estimado_min": tempo_medio,
                 "reserva_restante_pct": 18,
-                "cnpj": "Não cadastrado no corredor ANP",
-                "razao_social": f"{nome_rede} (estimativa sem registro ANP próximo)",
-                "avaliacao": 4.5,
-                "tempo_autorizacao_anp": 0,
-                "combustiveis": list(combustiveis_padrao),
-                "rodovia": "Rota estimada",
-                "municipio": "Trecho rodoviário",
-                "rank_regulatorio": indice + 1,
+                "fonte": "estimativa_de_rota",
             })
 
         km_acumulado += limite_seguro_km
-        indice += 1
 
     return paradas

@@ -21,12 +21,12 @@
 - **O que mostrar no código:** Abra `frontend/src/services/geolocation.js` e aponte para a função `calcularDistanciaHaversine` e `filtrarDestinosPorRaio`. Na interface, clique no botão e mostre as sugestões aparecendo com badges de quilometragem.
 
 ### 3. Mapa Leaflet, Traçado OSRM e Paradas Estratégicas
-- **O que falar:** "Em `src/components/MapaRota.jsx`, consumimos a geometria GeoJSON retornada pelo backend e renderizamos o traçado da rodovia no Leaflet. O mapa não é estático: ele posiciona marcadores dinâmicos de postos de combustível ou eletropostos calculados pela autonomia do veículo, além de permitir alternar em tempo real entre a **Sugestão 01 (Rodovia Principal)** e a **Sugestão 02 (Mais Econômica)**."
-- **O que mostrar na tela:** No mapa, dê zoom no trajeto, passe o mouse sobre os marcadores de postos (ícones ⛽ e ⚡) e mostre o popup com o tempo estimado de parada e margem de reserva de ~18%.
+- **O que falar:** "Em `src/components/MapaRota.jsx`, consumimos a geometria GeoJSON retornada pelo backend e renderizamos o traçado da rodovia no Leaflet. Os marcadores distinguem revendedores consultados na API oficial da ANP de paradas estimadas pela autonomia; uma estimativa não confirma posto ou eletroposto."
+- **O que mostrar na tela:** No mapa, dê zoom no trajeto e abra um marcador ANP para conferir os campos cadastrais e a fonte. Mostre também como uma parada estimada é identificada separadamente, sem CNPJ ou dados de estabelecimento.
 
-### 4. Sessão Híbrida Não-Destrutiva (Google Sign-In + Visitante)
-- **O que falar:** "Um grande diferencial exigido na especificação é a sessão híbrida: se o usuário estiver logado com Google corporativo e quiser testar a aplicação como visitante, a conta Google não é perdida. Ela fica salva com segurança em `guia_turista_saved_google_user` no `localStorage`. Um botão 'Voltar para Micael' surge imediatamente no topo, permitindo restaurar a conta em 1 clique sem exigir nova autenticação."
-- **O que mostrar na tela:** Clique em 'Usar como Visitante', mostre o temporizador regressivo de 2 horas (ex: `01:59:58`) e em seguida clique no botão de restauração.
+### 4. OAuth Google e acesso de visitante
+- **O que falar:** "O frontend usa Google Identity Services e envia o ID token ao backend para validação. O Client ID Web precisa ser configurado explicitamente no frontend e no backend. O teste com conta real no ambiente hospedado ainda está pendente; o acesso de visitante é independente e não comprova OAuth."
+- **O que mostrar na tela:** Confira se o Client ID está configurado. Se estiver, demonstre o login apenas após concluir um teste com conta autorizada; caso contrário, mostre a indicação de indisponibilidade. Não apresente o acesso de visitante como login Google.
 
 ---
 

@@ -63,6 +63,10 @@ class MapaRotaRequest(BaseModel):
     destino_lon: Annotated[float, Field(..., ge=-180, le=180)]
     tipo_propulsao: Literal["combustao", "ev"] = "combustao"
     autonomia_nominal_km: Annotated[float, Field(default=500.0, gt=0)] = 500.0
+    origem_municipio: Annotated[str | None, Field(default=None, max_length=100)] = None
+    origem_uf: Annotated[str | None, Field(default=None, min_length=2, max_length=2)] = None
+    destino_municipio: Annotated[str | None, Field(default=None, max_length=100)] = None
+    destino_uf: Annotated[str | None, Field(default=None, min_length=2, max_length=2)] = None
 
 
 class GuiaStreamRequest(BaseModel):
@@ -161,30 +165,38 @@ class DespachoRoteiroRequest(BaseModel):
 
 
 class PostoANPItem(BaseModel):
-    """Representação regulatória de posto credenciado pela ANP."""
+    """Cadastro público de revendedor obtido da API oficial da ANP."""
 
     model_config = ConfigDict(from_attributes=True)
 
+    codigo_simp: str | None = None
     nome: str
     tipo: str
-    lat: float
-    lon: float
-    cnpj: str
-    razao_social: str
-    avaliacao: float
-    tempo_autorizacao_anp: int
-    combustiveis: list[str]
-    rodovia: str
-    municipio: str
-    rank_regulatorio: int
+    lat: float | None = None
+    lon: float | None = None
+    cnpj: str | None = None
+    razao_social: str | None = None
+    combustiveis: list[str] = Field(default_factory=list)
+    municipio: str | None = None
+    uf: str | None = None
+    endereco: str | None = None
+    distribuidora: str | None = None
+    data_publicacao: str | None = None
+    status_sigaf: str | None = None
+    data_obtencao: str | None = None
+    origem_informacao: str | None = None
+    fonte: str = "ANP"
+    distancia_rota_km: float | None = None
+    km_parada: float | None = None
 
 
 class PostosRecomendadosResponse(BaseModel):
-    """Resposta da consulta de postos credenciados pela ANP por município."""
+    """Resposta da consulta de revendedores oficiais da ANP por município."""
 
     municipio: str
     uf: str | None = None
     total: int
+    fonte: str = "ANP"
     postos: list[PostoANPItem]
 
 
@@ -205,8 +217,8 @@ class DespacharRoteiroN8NRequest(DespachoRoteiroRequest):
 
 
 class DespacharRoteiroN8NResponse(BaseModel):
-    """Resposta imediata de agendamento assíncrono no n8n."""
+    """Aceite da solicitação assíncrona; não confirma a entrega ao destinatário."""
 
-    status: str = "agendado"
+    status: str = "solicitado"
     canal: Literal["email", "whatsapp"]
-    webhook_despachado: bool = True
+    entrega_confirmada: bool = False

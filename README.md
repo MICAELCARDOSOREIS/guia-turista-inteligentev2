@@ -11,7 +11,7 @@ Projeto prático desenvolvido para a disciplina de **Automação Web em Python (
 |---|---|---|
 | **Maria Clara** | Frontend Developer | SPA React 19, Leaflet (pop-ups ANP por clique), Chat multilíngue (`Accept-Language`), despacho multicanal e Design System M3 |
 | **Micael** | Backend Core & EDA Engineer | `main.py`, router `/suporte` (DLQ + ChatOps), `BackgroundTasks`, concorrência com `asyncio.gather()` e workflows `n8n/` |
-| **Carlos** | Data, ANP & Altimetry Engineer | Ranqueamento regulatório ANP (`postos_service.py`), Pydantic v2 (`@field_validator`), Open-Elevation, Gemini multilíngue e custos |
+| **Carlos** | Data, ANP & Altimetry Engineer | Consulta à API oficial de revendedores da ANP (`postos_service.py`), Pydantic v2 (`@field_validator`), Open-Elevation, Gemini multilíngue e custos |
 | **Roger** | DevOps, QA & Observabilidade | Suítes de testes (`pytest` + `vitest`), streaming SSE, GPX 1.1, lock HTTP 409, métricas Prometheus e [`docs/evidencias/README.md`](docs/evidencias/README.md) |
 
 Guias detalhados de apresentação estão em [`docs/apresentacao/`](docs/apresentacao/).
@@ -36,7 +36,7 @@ O backend FastAPI adota processamento assíncrono em segundo plano via `Backgrou
 - [`n8n/workflow_chatops_telegram.json`](n8n/workflow_chatops_telegram.json): Gatilho Telegram → validação de chat/comando → chamadas autenticadas (`X-Support-Key`) para `/api/v1/suporte/{status,uptime,telemetria,testardlq}` → resposta no Telegram.
 - [`n8n/workflow_despachar_roteiro.json`](n8n/workflow_despachar_roteiro.json): Webhook `/webhook/turismo-despachar-roteiro` → formatação transacional → roteamento por canal (`email` ou `whatsapp`).
 
-Mais detalhes de importação e testes em [`n8n/README.md`](n8n/README.md) e coleta das 7 evidências em [`docs/evidencias/README.md`](docs/evidencias/README.md).
+Mais detalhes de importação e testes em [`n8n/README.md`](n8n/README.md) e coleta das 8 evidências em [`docs/evidencias/README.md`](docs/evidencias/README.md).
 
 ---
 
@@ -48,9 +48,10 @@ Principais variáveis configuradas via `backend/.env` (gerenciadas em `backend/a
 |---|---|---|
 | `PORT` / `HOST` | Porta e host do servidor ASGI | `8001` / `0.0.0.0` |
 | `SECRET_KEY` | Chave de sessão JWT/visitante | `openssl rand -hex 48` |
-| `GOOGLE_CLIENT_ID` | Client ID OAuth Google | `mesmo valor de VITE_GOOGLE_CLIENT_ID` |
-| `GEMINI_API_KEY` | Chave da API Google Gemini (opcional; há fallback determinístico) | `""` |
+| `GOOGLE_CLIENT_ID` | Client ID OAuth Google usado pelo backend para validar o token | Mesmo valor público de `VITE_GOOGLE_CLIENT_ID`; configure explicitamente |
+| `GEMINI_API_KEY` | Chave da API Google Gemini | Opcional; sem chave ou em erro, a resposta local é marcada como contingência |
 | `GEMINI_MODEL` | Modelo Gemini utilizado para guias e chat | `gemini-1.5-flash` |
+| `ANP_API_BASE_URL` | API pública de revendedores de combustíveis da ANP | `https://revendedoresapi.anp.gov.br/v1` |
 | `N8N_WEBHOOK_URL` | Webhook de produção para novos pontos turísticos | `https://.../webhook/turismo-novo-ponto` |
 | `N8N_WEBHOOK_TEST_URL` | Webhook de depuração do n8n | `https://.../webhook-test/turismo-novo-ponto` |
 | `N8N_DLQ_WEBHOOK_URL` | Webhook n8n da Dead Letter Queue | `https://.../webhook/turismo-dlq` |
@@ -64,7 +65,11 @@ Principais variáveis configuradas via `backend/.env` (gerenciadas em `backend/a
 
 O backend usa PostgreSQL 16 na porta local 55432. Na primeira instalação, copie `backend/.env.example` para `backend/.env` e `frontend/.env.example` para `frontend/.env`. Preserve arquivos já configurados. Gere a senha com `openssl rand -hex 24`, preencha `POSTGRES_PASSWORD` e substitua `SENHA` em `DATABASE_URL` pelo mesmo valor. Gere valores independentes para `SECRET_KEY` e `SUPPORT_API_KEY` e descomente essas variáveis. Use a mesma chave de suporte no ambiente do n8n.
 
-Para o login Google, configure o mesmo Client ID Web nos dois ambientes e autorize a origem `http://localhost:5173` no Google Cloud. O acesso de visitante dispensa conta Google.
+O login Google usa o Google Identity Services no frontend e a validação do ID token no backend; não há login simulado. Configure explicitamente o mesmo Client ID Web em `VITE_GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_ID`, autorize as origens reais no Google Cloud e teste com uma conta. Sem Client ID, a interface informa que o login está indisponível. O acesso de visitante dispensa conta Google. A configuração hospedada e o login com conta real ainda precisam de validação; registre a evidência indicada em `docs/evidencias/README.md`.
+
+O chat e o guia indicam no diagnóstico e na interface se a resposta veio do Gemini ou do gerador local de contingência. A configuração de uma chave no servidor, por si só, não prova que o Gemini está respondendo.
+
+Para o workflow WhatsApp do n8n, configure `WHATSAPP_API_URL` com o endpoint de um provedor contratado e credenciais/autorização próprias. Sem a variável, o workflow falha explicitamente em vez de chamar um endereço fictício. Configure também a credencial Gmail/SMTP no n8n para e-mail. O endpoint da aplicação retorna apenas `202 Accepted`: isso não confirma a entrega ao destinatário.
 
 Abra dois terminais na raiz do projeto.
 
@@ -125,9 +130,9 @@ npm test
 ## ✨ Funcionalidades Principais
 
 1. **Orquestração Concorrente ASGI:** Duplo `asyncio.gather()` para geocodificação e consulta de clima/rota em paralelo.
-2. **Ranqueamento Regulatório ANP:** Postos e eletropostos na rota (ex.: BR-343 em Piripiri) com `cnpj`, `razao_social`, `avaliacao`, `tempo_autorizacao_anp`, `combustiveis` e `rank_regulatorio`, exibidos em pop-ups por clique no Leaflet.
+2. **Consulta de Revendedores ANP:** Consulta à API pública oficial para os municípios de origem e destino. Exibe apenas dados cadastrais publicados pela ANP (CNPJ, razão social, endereço, distribuidora, produtos e coordenadas quando disponíveis). A ANP não fornece avaliação de usuários nem cadastro de eletropostos; paradas estimadas não são estabelecimentos confirmados.
 3. **Chat IA Multilíngue & Streaming (SSE):** Suporte a `Accept-Language` em `/planejar`, `/stream-guia` e `/chat` (com `ritmo_viagem`, `acompanhantes` e `gastronomia`).
-4. **Despacho Multicanal Assíncrono:** `POST /api/v1/roteiros/despachar` (E-mail e WhatsApp) orquestrado via `BackgroundTasks` + n8n.
+4. **Solicitação de Despacho Multicanal:** `POST /api/v1/roteiros/despachar` enfileira a solicitação via `BackgroundTasks` + n8n e retorna `202 Accepted`; a API não confirma entrega de E-mail ou WhatsApp.
 5. **Observabilidade, DLQ & ChatOps Telegram:** `POST /api/v1/suporte/dlq` (202 + `trace_id`) e comandos `/status`, `/uptime`, `/telemetria` e `/testardlq` protegidos por `X-Support-Key`.
 6. **Altimetria, Custos & Exportação GPX 1.1:** Perfil topográfico Open-Elevation, rateio para até 8 passageiros e download XML GPX.
 
@@ -138,7 +143,8 @@ npm test
 - `evidencia-01-n8n-workflows-ativos.png`: *(pendente — captura autenticada no canvas do n8n Cloud com os 4 workflows ativos)*
 - `evidencia-02-telegram-alerta-dlq.png`: *(pendente — captura do alerta de incidente DLQ no canal privado do Telegram)*
 - `evidencia-03-telegram-chatops-status.png`: *(pendente — captura do comando `/status` ou `/uptime` no bot ChatOps do Telegram)*
-- [`evidencia-04-mapa-postos-anp-clique.png`](docs/evidencias/evidencia-04-mapa-postos-anp-clique.png): Pop-up consolidado de parada ANP acionado por clique no marcador do mapa Leaflet.
-- [`evidencia-05-chat-gemini-multilingue.png`](docs/evidencias/evidencia-05-chat-gemini-multilingue.png): Chat interativo multilíngue com Google Gemini (`en-US`) preservando toponímia brasileira.
+- `evidencia-04-mapa-postos-anp-clique.png`: *(pendente — captura de dados consultados na API oficial; somente campos realmente fornecidos pela ANP)*
+- `evidencia-05-chat-gemini-multilingue.png`: *(pendente — captura da resposta com diagnóstico indicando `provedor: gemini`; resposta local de contingência não comprova integração)*
 - `evidencia-06-despacho-multicanal-entrega.png`: *(pendente — captura da caixa de entrada do e-mail ou tela do WhatsApp com roteiro entregue)*
 - [`evidencia-07-terminal-fastapi-backgroundtasks.png`](docs/evidencias/evidencia-07-terminal-fastapi-backgroundtasks.png): Logs do servidor FastAPI ASGI registrando requisições e despacho não-bloqueante (`202 Accepted`).
+- `08-login-google-conta-real.png`: *(pendente — login concluído no ambiente hospedado com conta Google autorizada; ocultar dados pessoais)*

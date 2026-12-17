@@ -3,6 +3,7 @@
 import asyncio
 import hmac
 import json
+import logging
 import time
 import uuid
 from typing import Annotated, Any
@@ -42,13 +43,16 @@ from app.services.gemini_service import (
 from app.services.gpx_service import gerar_xml_gpx
 from app.services.n8n_service import N8NService
 from app.services.postos_service import (
+    ANPServiceUnavailable,
     calcular_paradas_autonomia,
+    consultar_postos_anp_municipio,
     consultar_postos_anp_rota,
 )
 from app.services.rota_service import calcular_rota_osrm_async
 from app.services.storage_service import listar_viagens_usuario, obter_viagem
 
 settings = get_settings()
+logger = logging.getLogger("app.routers.roteiros")
 router = APIRouter(prefix="/roteiros", tags=["Roteiros Turísticos"])
 
 REQUISICOES_ATIVAS: set[str] = set()
@@ -119,16 +123,32 @@ async def planejar_roteiro(
         altimetria = await obter_perfil_altimetrico_async(client, coords, distancia_km)
 
         autonomia_km = payload.consumo_medio * payload.capacidade_tanque_bateria
+        localidades_anp = [
+            (payload.origem_cidade, payload.origem_uf),
+            (payload.destino_cidade, payload.destino_uf),
+        ]
+        diagnostico_anp = {"status": "consultado", "fonte": "API oficial da ANP"}
+        try:
+            postos_anp = await consultar_postos_anp_rota(
+                client=client,
+                coordinates=coords,
+                localidades=localidades_anp,
+                distancia_total_km=distancia_km,
+            )
+        except ANPServiceUnavailable:
+            logger.warning("Dados ANP indisponíveis para o roteiro %s -> %s.", payload.origem_cidade, payload.destino_cidade)
+            postos_anp = []
+            diagnostico_anp = {
+                "status": "indisponivel",
+                "fonte": "API oficial da ANP",
+                "mensagem": "Os postos oficiais não puderam ser consultados; paradas estimadas não representam estabelecimentos reais.",
+            }
         paradas = calcular_paradas_autonomia(
             distancia_km=distancia_km,
             tipo_propulsao=payload.tipo_propulsao,
             autonomia_nominal_km=autonomia_km,
             coordinates=coords,
-        )
-        postos_anp = consultar_postos_anp_rota(
-            coordinates=coords,
-            tipo_propulsao=payload.tipo_propulsao,
-            distancia_total_km=distancia_km,
+            postos_anp=postos_anp,
         )
 
         # Custos
@@ -191,6 +211,7 @@ async def planejar_roteiro(
             "custos": custos,
             "paradas_recarga": paradas,
             "postos_anp": postos_anp,
+            "diagnostico_anp": diagnostico_anp,
             "atrativos_sugeridos": atrativos,
             "gastronomia_sugerida": gastronomia,
             "atrativos_visitados": [],
@@ -222,21 +243,42 @@ async def obter_mapa_rota(
     dados_percurso = await calcular_rota_osrm_async(
         client, payload.origem_lat, payload.origem_lon, payload.destino_lat, payload.destino_lon
     )
+    localidades = []
+    if payload.origem_municipio and payload.origem_uf:
+        localidades.append((payload.origem_municipio, payload.origem_uf))
+    if payload.destino_municipio and payload.destino_uf:
+        localidades.append((payload.destino_municipio, payload.destino_uf))
+    diagnostico_anp = {
+        "status": "consultado" if localidades else "nao_consultado",
+        "fonte": "API oficial da ANP",
+    }
+    try:
+        postos_anp = await consultar_postos_anp_rota(
+            client=client,
+            coordinates=dados_percurso["coordinates"],
+            localidades=localidades,
+            distancia_total_km=dados_percurso["distancia_km"],
+        )
+    except ANPServiceUnavailable:
+        logger.warning("Dados ANP indisponíveis para consulta de mapa de rota.")
+        postos_anp = []
+        diagnostico_anp = {
+            "status": "indisponivel",
+            "fonte": "API oficial da ANP",
+            "mensagem": "Os postos oficiais não puderam ser consultados.",
+        }
     paradas = calcular_paradas_autonomia(
         distancia_km=dados_percurso["distancia_km"],
         tipo_propulsao=payload.tipo_propulsao,
         autonomia_nominal_km=payload.autonomia_nominal_km,
         coordinates=dados_percurso["coordinates"],
-    )
-    postos_anp = consultar_postos_anp_rota(
-        coordinates=dados_percurso["coordinates"],
-        tipo_propulsao=payload.tipo_propulsao,
-        distancia_total_km=dados_percurso["distancia_km"],
+        postos_anp=postos_anp,
     )
     return {
         "rota": dados_percurso,
         "paradas_recarga": paradas,
         "postos_anp": postos_anp,
+        "diagnostico_anp": diagnostico_anp,
     }
 
 
@@ -246,6 +288,7 @@ async def stream_guia_ia(payload: GuiaStreamRequest, request: Request):
     idioma_req = payload.idioma or request.headers.get("Accept-Language") or "pt-BR"
 
     async def evento_generator():
+        diagnostico_ia: dict[str, Any] = {}
         try:
             async for chunk in gerar_guia_ia_stream_async(
                 destino=payload.destino,
@@ -255,6 +298,7 @@ async def stream_guia_ia(payload: GuiaStreamRequest, request: Request):
                 atrativos=payload.atrativos,
                 gastronomia=payload.gastronomia,
                 idioma=idioma_req,
+                diagnostico_out=diagnostico_ia,
             ):
                 if await request.is_disconnected():
                     break
@@ -262,7 +306,7 @@ async def stream_guia_ia(payload: GuiaStreamRequest, request: Request):
                 yield f"data: {payload_sse}\n\n"
 
             # Evento sinalizador de término
-            yield f"data: {json.dumps({'chunk': '', 'done': True})}\n\n"
+            yield f"data: {json.dumps({'chunk': '', 'done': True, 'diagnostico_ia': diagnostico_ia})}\n\n"
         except Exception as exc:
             erro_sse = json.dumps({"chunk": f"\n\n[Erro no streaming: {exc}]", "done": True})
             yield f"data: {erro_sse}\n\n"
@@ -391,9 +435,9 @@ async def despachar_roteiro(
     dados_webhook.update(destino=roteiro.dados["destino"], guia_texto=roteiro.dados["guia"])
     background_tasks.add_task(despachar_roteiro_n8n_background, dados_webhook)
     return {
-        "status": "agendado",
+        "status": "solicitado",
         "canal": payload.canal,
-        "webhook_despachado": True,
+        "entrega_confirmada": False,
     }
 
 
@@ -409,17 +453,19 @@ class RoteirosController:
     async def obter_postos_municipio(
         self,
         municipio: str,
+        client: httpx.AsyncClient = Depends(obter_http_client),
         uf: str | None = None,
     ) -> PostosRecomendadosResponse:
-        """Consulta postos credenciados pela ANP com nota, tempo de autorização e combustíveis."""
-        postos_comb = consultar_postos_anp_rota(municipio=municipio, tipo_propulsao="combustao")
-        postos_ev = consultar_postos_anp_rota(municipio=municipio, tipo_propulsao="ev")
-        todos = postos_comb + postos_ev
+        """Consulta cadastros publicados pela API oficial da ANP para um município."""
+        try:
+            postos = await consultar_postos_anp_municipio(client, municipio, uf)
+        except ANPServiceUnavailable:
+            raise HTTPException(502, "Não foi possível consultar os dados oficiais da ANP.") from None
         return PostosRecomendadosResponse(
             municipio=municipio,
             uf=uf.upper() if uf else None,
-            total=len(todos),
-            postos=todos,
+            total=len(postos),
+            postos=postos,
         )
 
     async def chat_roteiro(
@@ -457,9 +503,9 @@ class RoteirosController:
         dados_webhook.update(destino=roteiro.dados["destino"], guia_texto=roteiro.dados["guia"])
         background_tasks.add_task(self.n8n_service.despachar_roteiro, dados_webhook)
         return DespacharRoteiroN8NResponse(
-            status="agendado",
+            status="solicitado",
             canal=payload.canal,
-            webhook_despachado=True,
+            entrega_confirmada=False,
         )
 
 

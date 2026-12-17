@@ -35,6 +35,14 @@ Este diretório contém o pipeline completo de automação orientada a eventos p
 4. Abra o arquivo [`workflow_turismo_inteligente.json`](file:///home/usermicael/Projetos/guia-turista-inteligente-v2/n8n/workflow_turismo_inteligente.json), copie todo o seu conteúdo JSON e dê `Ctrl + V` na tela do n8n (ou clique nos três pontinhos `...` no canto superior direito e selecione **Import from File**).
 5. Todos os 6 nós e conexões aparecerão posicionados e configurados!
 
+## Credenciais e comprovação de entrega
+
+- As credenciais dos nós Gemini do n8n são independentes de `GEMINI_API_KEY` no backend FastAPI.
+- Configure a credencial Gmail/SMTP no nó de e-mail e as credenciais exigidas pelos workflows Telegram na própria instância do n8n.
+- O ramo WhatsApp exige `WHATSAPP_API_URL` apontando para um provedor contratado. Sem a variável, o workflow interrompe a execução com erro explícito; não existe endpoint de fallback.
+- O webhook de despacho responde `202` ao aceitar a execução. Isso não comprova que e-mail ou mensagem chegaram ao destinatário. Confirme a execução do nó e a entrega no provedor/canal antes de registrar evidência.
+- Workflows importados podem estar inativos e sem credenciais. A presença do JSON no repositório não comprova ativação, configuração nem entrega real.
+
 ---
 
 ## 🔑 Configuração da Credencial do Gemini

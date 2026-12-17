@@ -54,8 +54,14 @@ export default function ChatRoteiro({ roteiro, idioma = 'pt-BR', userId = 'guest
         idioma,
       );
 
-      const respostaTexto = data?.resposta || 'Roteiro ajustado conforme suas preferências.';
-      setHistorico([...historicoAtualizado, { role: 'assistant', content: respostaTexto }]);
+      if (typeof data?.resposta !== 'string' || !data.resposta.trim()) {
+        throw new Error('O assistente retornou uma resposta vazia.');
+      }
+      const respostaTexto = data.resposta;
+      setHistorico([
+        ...historicoAtualizado,
+        { role: 'assistant', content: respostaTexto, diagnostico: data?.diagnostico_ia },
+      ]);
     } catch (err) {
       setMensagem(texto);
       setHistorico(historico);
@@ -71,14 +77,6 @@ export default function ChatRoteiro({ roteiro, idioma = 'pt-BR', userId = 'guest
         userId,
       );
       setErroChat('Não foi possível consultar a IA agora. Tente novamente em instantes.');
-      setHistorico([
-        ...historicoAtualizado,
-        {
-          role: 'assistant',
-          content:
-            'Modo de contingência: não conseguimos conectar ao assistente agora, mas o incidente foi registrado automaticamente.',
-        },
-      ]);
     } finally {
       setEnviando(false);
     }
@@ -212,6 +210,17 @@ export default function ChatRoteiro({ roteiro, idioma = 'pt-BR', userId = 'guest
               }}
             >
               {item.content}
+              {item.role === 'assistant' && (
+                <small style={{ display: 'block', marginTop: '0.35rem', opacity: 0.8 }}>
+                  {item.diagnostico?.provedor === 'gemini'
+                    ? item.diagnostico.status === 'online'
+                      ? `Gemini · ${item.diagnostico.modelo}`
+                      : 'Gemini · resposta parcial'
+                    : item.diagnostico?.provedor === 'local'
+                      ? `Resposta local de contingência · ${item.diagnostico.motivo || 'motivo não informado'}`
+                      : 'Origem da resposta não confirmada'}
+                </small>
+              )}
             </div>
           ))
         )}

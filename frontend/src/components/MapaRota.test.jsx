@@ -107,23 +107,24 @@ const ROTEIRO_MOCK = {
   paradas_recarga: [
     {
       km_parada: 160.0,
-      nome: 'Posto Petrobras (Vibra) Piripiri Petecas BR-343 / BR-222',
-      tipo: 'Posto de Combustível Rodoviário',
-      lat: -4.25411,
-      lon: -41.75785,
+      codigo_simp: 'teste',
+      nome: 'POSTO DE TESTE LTDA',
+      tipo: 'Posto de combustível (cadastro ANP)',
+      lat: -4.2736,
+      lon: -41.7769,
+      fonte: 'ANP',
       tempo_estimado_min: 15,
       reserva_restante_pct: 18,
-      cnpj: '06.596.928/0001-67',
-      razao_social: 'PEDRO NERES DE BRITO',
-      avaliacao: 4.9,
-      tempo_autorizacao_anp: 24,
-      autorizacao_anp: 'PR/PI0022355',
-      combustiveis: ['Gasolina Comum', 'Gasolina Aditivada', 'Etanol', 'Diesel S10'],
-      rodovia: 'BR-343',
+      cnpj: '12345678000199',
+      razao_social: 'POSTO DE TESTE LTDA',
+      endereco: 'RODOVIA BR-343',
+      data_publicacao: '01/01/2025',
+      combustiveis: ['GASOLINA C COMUM'],
       municipio: 'Piripiri',
-      rank_regulatorio: 1,
+      uf: 'PI',
     },
   ],
+  diagnostico_anp: { status: 'consultado', fonte: 'API oficial da ANP' },
   postos_anp: [],
 };
 
@@ -137,7 +138,7 @@ describe('Componente MapaRota', () => {
     expect(screen.getByText(/Planejar Roteiro/i)).toBeDefined();
   });
 
-  it('renderiza pop-up ANP completo por clique (bindPopup) e sem hover tooltip (higienização da UI)', async () => {
+  it('renderiza dados oficiais ANP no pop-up por clique sem inventar avaliação ou tempo de autorização', async () => {
     render(<MapaRota roteiro={ROTEIRO_MOCK} userId="usr_teste" />);
     await waitFor(() => expect(bindPopupMock).toHaveBeenCalled());
 
@@ -147,24 +148,25 @@ describe('Componente MapaRota', () => {
     const popupsHtml = bindPopupMock.mock.calls.map((call) => call[0]);
     const popupAnp = popupsHtml.find((html) => html.includes('posto-anp-popup'));
     expect(popupAnp).toBeDefined();
-    expect(popupAnp).toContain('06.596.928/0001-67');
-    expect(popupAnp).toContain('PEDRO NERES DE BRITO');
-    expect(popupAnp).toContain('4.9');
-    expect(popupAnp).toContain('24 anos');
-    expect(popupAnp).toContain('PR/PI0022355');
-    expect(popupAnp).toContain('Gasolina Comum, Gasolina Aditivada, Etanol, Diesel S10');
+    expect(popupAnp).toContain('12345678000199');
+    expect(popupAnp).toContain('Cadastro:</b> API oficial da ANP');
+    expect(popupAnp).toContain('RODOVIA BR-343');
+    expect(popupAnp).toContain('GASOLINA C COMUM');
+    expect(popupAnp).not.toContain('Avaliação');
+    expect(popupAnp).not.toContain('Tempo de autorização');
+    expect(screen.getByText(/municípios de origem e destino/i)).toBeDefined();
   });
 
-  it('utiliza postos_anp quando paradas_recarga estiver vazio e exibe badges higienizados da UI', async () => {
+  it('exibe cadastro ANP com campos reais quando não há parada planejada', async () => {
     const roteiroComFallbackAnp = {
       ...ROTEIRO_MOCK,
       paradas_recarga: [],
       postos_anp: [
         {
           ...ROTEIRO_MOCK.paradas_recarga[0],
-          nome: 'Posto Ipiranga Piripiri Av. Aderson Ferreira (BR-343)',
-          cnpj: '08.610.759/0001-06',
-          razao_social: 'S. P. PETROLEO E DERIVADOS LTDA',
+          nome: 'POSTO DE TESTE VIZINHO LTDA',
+          cnpj: '98765432000199',
+          razao_social: 'POSTO DE TESTE VIZINHO LTDA',
         },
       ],
     };
@@ -173,14 +175,34 @@ describe('Componente MapaRota', () => {
     await waitFor(() => expect(bindPopupMock).toHaveBeenCalled());
 
     const popupsHtml = bindPopupMock.mock.calls.map((call) => call[0]);
-    const popupAnp = popupsHtml.find((html) => html.includes('08.610.759/0001-06'));
+    const popupAnp = popupsHtml.find((html) => html.includes('98765432000199'));
     expect(popupAnp).toBeDefined();
-    expect(popupAnp).toContain('S. P. PETROLEO E DERIVADOS LTDA');
+    expect(popupAnp).toContain('POSTO DE TESTE VIZINHO LTDA');
 
     // Verifica badges limpos e controles de viagem sem poluição visual
     expect(screen.getByText(/330,5 km/i)).toBeDefined();
     expect(screen.getByText(/4h 30m/i)).toBeDefined();
     expect(screen.getByText(/0 Paradas Sugeridas/i)).toBeDefined();
     expect(screen.getByText(/Custos e divisão/i)).toBeDefined();
+  });
+
+  it('escapa conteúdo externo da ANP antes de interpolar no popup HTML', async () => {
+    const roteiroComTextoExterno = {
+      ...ROTEIRO_MOCK,
+      paradas_recarga: [{
+        ...ROTEIRO_MOCK.paradas_recarga[0],
+        nome: '<img src=x onerror=alert(1)>',
+        razao_social: '<script>alert(1)</script>',
+        endereco: '<script>alert(1)</script>',
+      }],
+    };
+
+    render(<MapaRota roteiro={roteiroComTextoExterno} userId="usr_teste" />);
+    await waitFor(() => expect(bindPopupMock).toHaveBeenCalled());
+
+    const popup = bindPopupMock.mock.calls.map((call) => call[0]).find((html) => html.includes('posto-anp-popup'));
+    expect(popup).toContain('&lt;img');
+    expect(popup).toContain('&lt;script&gt;');
+    expect(popup).not.toContain('<script>');
   });
 });

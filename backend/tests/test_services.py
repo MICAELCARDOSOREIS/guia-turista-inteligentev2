@@ -9,12 +9,14 @@ def test_calculo_paradas_autonomia():
     paradas = calcular_paradas_autonomia(distancia_km=700.0, tipo_propulsao="combustao", autonomia_nominal_km=500.0)
     assert len(paradas) >= 1
     assert paradas[0]["km_parada"] <= 410.0
-    assert "Posto" in paradas[0]["nome"]
+    assert paradas[0]["tipo"] == "Parada de abastecimento planejada"
+    assert "cnpj" not in paradas[0]
 
 def test_calculo_paradas_ev():
     paradas = calcular_paradas_autonomia(distancia_km=600.0, tipo_propulsao="ev", autonomia_nominal_km=350.0)
     assert len(paradas) >= 1
-    assert "Eletroposto" in paradas[0]["nome"]
+    assert paradas[0]["tipo"] == "Ponto de recarga planejado"
+    assert "cnpj" not in paradas[0]
 
 def test_calculo_custos_rateio():
     resultado = calcular_custos_viagem(
