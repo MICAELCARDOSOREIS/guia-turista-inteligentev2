@@ -130,7 +130,7 @@ npm test
 ## ✨ Funcionalidades Principais
 
 1. **Orquestração Concorrente ASGI:** Duplo `asyncio.gather()` para geocodificação e consulta de clima/rota em paralelo.
-2. **Consulta de Revendedores ANP:** Consulta à API pública oficial para os municípios de origem e destino. Exibe apenas dados cadastrais publicados pela ANP (CNPJ, razão social, endereço, distribuidora, produtos e coordenadas quando disponíveis). A ANP não fornece avaliação de usuários nem cadastro de eletropostos; paradas estimadas não são estabelecimentos confirmados.
+2. **Consulta de Revendedores ANP:** Consulta à API pública oficial pelas UFs de origem e destino, filtra revendedores georreferenciados próximos ao trajeto e exibe até 20 pontos distribuídos pela rota. Exibe apenas dados cadastrais publicados pela ANP (CNPJ, razão social, endereço, distribuidora, produtos e coordenadas quando disponíveis). A ANP não fornece avaliação de usuários nem cadastro de eletropostos; paradas sugeridas pela autonomia podem não ser estabelecimentos confirmados.
 3. **Chat IA Multilíngue & Streaming (SSE):** Suporte a `Accept-Language` em `/planejar`, `/stream-guia` e `/chat` (com `ritmo_viagem`, `acompanhantes` e `gastronomia`).
 4. **Solicitação de Despacho Multicanal:** `POST /api/v1/roteiros/despachar` enfileira a solicitação via `BackgroundTasks` + n8n e retorna `202 Accepted`; a API não confirma entrega de E-mail ou WhatsApp.
 5. **Observabilidade, DLQ & ChatOps Telegram:** `POST /api/v1/suporte/dlq` (202 + `trace_id`) e comandos `/status`, `/uptime`, `/telemetria` e `/testardlq` protegidos por `X-Support-Key`.

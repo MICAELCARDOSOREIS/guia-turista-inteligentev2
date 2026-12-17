@@ -167,22 +167,24 @@ describe('Componente MapaRota', () => {
     expect(popupAnp).toContain('GASOLINA C COMUM');
     expect(popupAnp).not.toContain('Avaliação');
     expect(popupAnp).not.toContain('Tempo de autorização');
-    expect(screen.getByText(/municípios de origem e destino/i)).toBeDefined();
+    expect(screen.getByText(/estados de origem e destino/i)).toBeDefined();
     expect(screen.getByRole('status').textContent).toMatch(/consulta à anp concluída/i);
     expect(screen.getByRole('status').textContent).toMatch(/avaliações dos postos/i);
     expect(screen.getByRole('status').textContent).not.toMatch(/eletropostos|recarga elétrica/i);
+    expect(screen.getByText(/0 postos ANP no mapa/i)).toBeDefined();
   });
 
   it('menciona eletropostos apenas para veículos elétricos', async () => {
     const roteiroEletrico = {
       ...ROTEIRO_MOCK,
       custos: { ...ROTEIRO_MOCK.custos, tipo_propulsao: 'ev' },
+      diagnostico_anp: { status: 'eletropostos_indisponiveis', fonte: 'API oficial da ANP' },
     };
 
     render(<MapaRota roteiro={roteiroEletrico} userId="usr_teste" />);
     await waitFor(() => expect(bindPopupMock).toHaveBeenCalled());
 
-    expect(screen.getByRole('status').textContent).toMatch(/eletropostos/i);
+    expect(screen.getByRole('status').textContent).toMatch(/eletropostos.*estimados/i);
   });
 
   it('exibe cadastro ANP com campos reais quando não há parada planejada', async () => {
@@ -206,6 +208,7 @@ describe('Componente MapaRota', () => {
     const popupAnp = popupsHtml.find((html) => html.includes('98765432000199'));
     expect(popupAnp).toBeDefined();
     expect(popupAnp).toContain('POSTO DE TESTE VIZINHO LTDA');
+    expect(screen.getByText(/1 posto ANP no mapa/i)).toBeDefined();
 
     // Verifica badges limpos e controles de viagem sem poluição visual
     expect(screen.getByText(/330,5 km/i)).toBeDefined();

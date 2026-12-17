@@ -1,4 +1,4 @@
-import { Route, Clock3, Fuel, Mountain, Wallet, ChevronDown } from 'lucide-react';
+import { Route, Clock3, Fuel, MapPin, Mountain, Wallet, ChevronDown } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -219,6 +219,7 @@ export default function MapaRota({
   const moeda = (valor) =>
     valor?.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) ?? '—';
   const paradas = roteiro.paradas_recarga?.length || 0;
+  const postosAnp = roteiro.postos_anp?.length || 0;
   const desnivel = altimetria?.desnivel_liquido_m;
   const diagnosticoAnp = roteiro.diagnostico_anp;
   const veiculoEletrico = custos?.tipo_propulsao === 'ev';
@@ -233,10 +234,16 @@ export default function MapaRota({
           <Clock3 size={17} />
           {rota.duracao_formatada}
         </span>
-        <span>
+        <span title="Paradas calculadas pela autonomia do veículo; podem não ser postos confirmados.">
           <Fuel size={17} />
           {paradas} {paradas === 1 ? 'parada sugerida' : 'paradas sugeridas'}
         </span>
+        {diagnosticoAnp?.status === 'consultado' && !veiculoEletrico && (
+          <span title="Revendedores oficiais da ANP próximos ao trajeto e exibidos no mapa.">
+            <MapPin size={17} />
+            {postosAnp} {postosAnp === 1 ? 'posto ANP no mapa' : 'postos ANP no mapa'}
+          </span>
+        )}
         {desnivel != null && (
           <span title="Desnível">
             <Mountain size={17} />
@@ -250,11 +257,11 @@ export default function MapaRota({
         <small role="status">
           {diagnosticoAnp.status === 'indisponivel'
             ? 'Consulta à API oficial da ANP indisponível. Paradas estimadas não indicam estabelecimentos reais.'
-            : diagnosticoAnp.status === 'consultado'
-              ? veiculoEletrico
-                ? 'Consulta à ANP concluída para os municípios de origem e destino. A base não inclui avaliações nem dados de eletropostos.'
-                : 'Consulta à ANP concluída para os municípios de origem e destino. A base não inclui avaliações dos postos.'
-              : 'Dados da ANP não consultados: informe município e UF para a busca oficial.'}
+            : diagnosticoAnp.status === 'eletropostos_indisponiveis'
+              ? 'A ANP não mantém cadastro de eletropostos; os pontos de recarga são estimados.'
+              : diagnosticoAnp.status === 'consultado'
+                ? 'Consulta à ANP concluída nos estados de origem e destino. Até 20 postos oficiais próximos ao trajeto são exibidos; a base não inclui avaliações dos postos.'
+                : 'Dados da ANP não consultados: informe as UFs de origem e destino para a busca oficial.'}
         </small>
       )}
       <BotoesControleViagem
