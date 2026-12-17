@@ -1,10 +1,11 @@
 import { Route, Clock3, Fuel, MapPin, Mountain, Wallet, ChevronDown } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { calcularCustosApi } from '../services/api';
 import BotoesControleViagem from './BotoesControleViagem';
 import { avisoAnp, resumoParadas } from '../utils/paradasRota';
+import { chavePosto, escolherPostoRecomendado, localidadePosto } from '../utils/postoRecomendado';
 
 function escapeHtml(valor) {
   return String(valor ?? '').replace(/[&<>"']/g, (caractere) => ({
@@ -33,6 +34,17 @@ export default function MapaRota({
 
   const [passageiros, setPassageiros] = useState(viajantes);
   const [custosAtuais, setCustosAtuais] = useState(null);
+
+  const recomendacao = useMemo(
+    () =>
+      escolherPostoRecomendado({
+        postosAnp: roteiro?.postos_anp,
+        paradasRecarga: roteiro?.paradas_recarga,
+        distanciaTotalKm: roteiro?.rota?.distancia_km,
+        veiculoEletrico: roteiro?.custos?.tipo_propulsao === 'ev',
+      }),
+    [roteiro],
+  );
 
   useEffect(() => {
     if (!roteiro?.custos) return;
@@ -152,18 +164,23 @@ export default function MapaRota({
 
     // Marcadores de postos ANP (pop-up ativado exclusivamente por clique via bindPopup, sem hover tooltip)
     const vistos = new Set();
-    const postosAnp = [...(roteiro.paradas_recarga || []), ...(roteiro.postos_anp || [])];
+    const chaveRecomendado = recomendacao?.posto ? chavePosto(recomendacao.posto) : null;
+    const todosPostos = [...(roteiro.paradas_recarga || []), ...(roteiro.postos_anp || [])];
+    const postosAnp = recomendacao?.posto
+      ? [recomendacao.posto, ...todosPostos.filter((p) => chavePosto(p) !== chaveRecomendado)]
+      : todosPostos;
     postosAnp.forEach((p) => {
       if (p.lat == null || p.lon == null || !Number.isFinite(Number(p.lat)) || !Number.isFinite(Number(p.lon))) return;
       const chave = p.cnpj || `${p.lat},${p.lon},${p.fonte}`;
       if (vistos.has(chave)) return;
       vistos.add(chave);
+      const destaque = Boolean(chaveRecomendado) && chavePosto(p) === chaveRecomendado;
       const estabelecimentoAnp = p.fonte === 'ANP';
-      const iconeHtml = p.tipo?.includes('recarga') ? '⚡' : '⛽';
+      const iconeHtml = destaque ? '★' : p.tipo?.includes('recarga') ? '⚡' : '⛽';
       const customIcon = L.divIcon({
-        className: 'custom-map-icon',
-        html: `<div style="background:var(--bg-secondary); border:2px solid var(--accent-warning); border-radius:50%; width:28px; height:28px; display:flex; align-items:center; justify-content:center; font-size:14px; box-shadow:var(--shadow-md);">${iconeHtml}</div>`,
-        iconSize: [28, 28],
+        className: `custom-map-icon${destaque ? ' posto-recomendado-icon' : ''}`,
+        html: `<div style="background:${destaque ? 'var(--accent-primary)' : 'var(--bg-secondary)'}; border:2px solid ${destaque ? '#fff' : 'var(--accent-warning)'}; border-radius:50%; width:${destaque ? 34 : 28}px; height:${destaque ? 34 : 28}px; display:flex; align-items:center; justify-content:center; font-size:${destaque ? 17 : 14}px; color:${destaque ? '#fff' : 'inherit'}; box-shadow:var(--shadow-md);">${iconeHtml}</div>`,
+        iconSize: [destaque ? 34 : 28, destaque ? 34 : 28],
       });
 
       const combustiveisTexto =
@@ -173,6 +190,7 @@ export default function MapaRota({
 
       const popupHtml = `
         <div class="posto-anp-popup" style="min-width:210px; line-height:1.45;">
+          ${destaque ? '<div class="posto-recomendado-popup"><b>★ Sugestão do guia</b><br/><small>Escolhido por estar perto do meio do trajeto.</small></div>' : ''}
           <strong>${escapeHtml(p.nome || p.razao_social || 'Parada de viagem')}</strong><br/>
           ${estabelecimentoAnp
             ? `<span><b>Cadastro:</b> API oficial da ANP</span><br/>
@@ -187,11 +205,15 @@ export default function MapaRota({
         </div>
       `;
 
-      L.marker([p.lat, p.lon], { icon: customIcon })
+      L.marker([p.lat, p.lon], {
+        icon: customIcon,
+        title: destaque ? `Posto recomendado: ${p.nome || p.razao_social || 'parada sugerida'}` : undefined,
+        zIndexOffset: destaque ? 1000 : 0,
+      })
         .bindPopup(popupHtml)
         .addTo(markersLayer.current);
     });
-  }, [roteiro, temRoteiro]);
+  }, [roteiro, temRoteiro, recomendacao]);
 
   if (!roteiro) {
     return (
@@ -233,6 +255,7 @@ export default function MapaRota({
     postosAnp: listaPostosAnp,
     paradas,
     veiculoEletrico,
+    recomendacao,
   });
   return (
     <div className="card route-box">
@@ -264,6 +287,28 @@ export default function MapaRota({
         )}
       </div>
       <div ref={mapRef} className="map-container" role="region" aria-label="Mapa do trajeto" />
+      {recomendacao?.posto && (
+        <div className="posto-recomendado" role="status">
+          <span className="posto-recomendado-icone" aria-hidden="true">★</span>
+          <div>
+            <strong>Posto recomendado no mapa</strong>
+            <p>{recomendacao.posto.nome || recomendacao.posto.razao_social || 'Parada sugerida'}</p>
+            <small>
+              {localidadePosto(recomendacao.posto)}
+              {Number.isFinite(Number(recomendacao.posto.km_parada))
+                ? ` · km ${Number(recomendacao.posto.km_parada).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}`
+                : ''}
+              {recomendacao.posto.endereco ? ` · ${recomendacao.posto.endereco}` : ''}
+              {Array.isArray(recomendacao.posto.combustiveis) && recomendacao.posto.combustiveis.length
+                ? ` · ${recomendacao.posto.combustiveis.join(', ')}`
+                : ''}
+            </small>
+            {recomendacao.tipo === 'estimado' && (
+              <small>Ponto estimado pela autonomia do veículo; confirme no local.</small>
+            )}
+          </div>
+        </div>
+      )}
       {diagnosticoAnp && <small role="status">{aviso}</small>}
       <BotoesControleViagem
         roteiro={roteiro}

@@ -166,13 +166,14 @@ describe('Componente MapaRota', () => {
     expect(popupAnp).toContain('GASOLINA C COMUM');
     expect(popupAnp).not.toContain('Avaliação');
     expect(popupAnp).not.toContain('Tempo de autorização');
-    expect(screen.getByRole('status').textContent).toMatch(
-      /Entre Teresina - PI e Parnaíba - PI/i,
-    );
-    expect(screen.getByRole('status').textContent).toMatch(/não encontrou postos oficiais/i);
-    expect(screen.getByRole('status').textContent).toMatch(/avaliações/i);
-    expect(screen.getByRole('status').textContent).not.toMatch(/eletropostos|recarga elétrica/i);
+    const status = screen.getAllByRole('status').map((el) => el.textContent).join(' ');
+    expect(status).toMatch(/Entre Teresina - PI e Parnaíba - PI/i);
+    expect(status).toMatch(/não encontrou postos oficiais/i);
+    expect(status).toMatch(/Sugestão do guia: POSTO DE TESTE LTDA/);
+    expect(status).not.toMatch(/primeiro da lista/i);
+    expect(status).not.toMatch(/eletropostos|recarga elétrica/i);
     expect(screen.getByText(/0 postos ANP no mapa/i)).toBeDefined();
+    expect(screen.getByText(/Posto recomendado no mapa/i)).toBeDefined();
   });
 
   it('destaca postos oficiais e o destino quando a consulta encontra revendedores', async () => {
@@ -191,12 +192,24 @@ describe('Componente MapaRota', () => {
     render(<MapaRota roteiro={roteiroComPosto} userId="usr_teste" />);
     await waitFor(() => expect(bindPopupMock).toHaveBeenCalled());
 
-    const aviso = screen.getByRole('status').textContent;
+    const aviso = screen.getAllByRole('status').map((el) => el.textContent).join(' ');
     expect(aviso).toMatch(/Entre Teresina - PI e Parnaíba - PI/i);
     expect(aviso).toMatch(/1 posto oficial/i);
     expect(aviso).toMatch(/Parnaíba\/PI/);
-    expect(aviso).toMatch(/POSTO DELTA LTDA/);
+    expect(aviso).toMatch(/Sugestão do guia: POSTO DELTA LTDA/);
+    expect(aviso).toMatch(/perto do meio do trajeto/);
     expect(aviso).toMatch(/não inclui avaliações/i);
+
+    const recomendado = markerMock.mock.calls.find(
+      ([, options]) => options.title?.startsWith('Posto recomendado:'),
+    );
+    expect(recomendado).toBeDefined();
+    expect(recomendado[1].icon.className).toContain('posto-recomendado-icon');
+    expect(recomendado[1].zIndexOffset).toBe(1000);
+    const popupRecomendado = bindPopupMock.mock.calls
+      .map((call) => call[0])
+      .find((html) => html.includes('Sugestão do guia'));
+    expect(popupRecomendado).toContain('POSTO DELTA LTDA');
   });
 
   it('menciona eletropostos apenas para veículos elétricos', async () => {
@@ -204,13 +217,24 @@ describe('Componente MapaRota', () => {
       ...ROTEIRO_MOCK,
       custos: { ...ROTEIRO_MOCK.custos, tipo_propulsao: 'ev' },
       diagnostico_anp: { status: 'eletropostos_indisponiveis', fonte: 'API oficial da ANP' },
+      paradas_recarga: [
+        {
+          ...ROTEIRO_MOCK.paradas_recarga[0],
+          nome: 'PONTO DE RECARGA ESTIMADO',
+          cnpj: undefined,
+          fonte: 'estimativa',
+          km_parada: 150,
+        },
+      ],
     };
 
     render(<MapaRota roteiro={roteiroEletrico} userId="usr_teste" />);
     await waitFor(() => expect(bindPopupMock).toHaveBeenCalled());
 
-    expect(screen.getByRole('status').textContent).toMatch(/pontos de recarga são estimados/i);
-    expect(screen.getByRole('status').textContent).toMatch(/não mantém cadastro de eletropostos/i);
+    const status = screen.getAllByRole('status').map((el) => el.textContent).join(' ');
+    expect(status).toMatch(/pontos de recarga são estimados/i);
+    expect(status).toMatch(/não mantém cadastro de eletropostos/i);
+    expect(status).toMatch(/não confirmado pela ANP/i);
   });
 
   it('exibe cadastro ANP com campos reais quando não há parada planejada', async () => {
