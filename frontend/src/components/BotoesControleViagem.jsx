@@ -1,3 +1,4 @@
+import { Map, Mail, MessageCircle } from 'lucide-react';
 import React, { useState } from 'react';
 import { despacharRoteiroApi, reportarErroDlqApi } from '../services/api';
 
@@ -51,7 +52,9 @@ export default function BotoesControleViagem({
       canal: canalAtivo,
       destinatario: destinatario.trim(),
       destino: roteiro.destino,
-      guia_texto: (textoGuiaStream || roteiro.guia || '').trim() || `Roteiro de viagem: ${roteiro.origem} para ${roteiro.destino}`,
+      guia_texto:
+        (textoGuiaStream || roteiro.guia || '').trim() ||
+        `Roteiro de viagem: ${roteiro.origem} para ${roteiro.destino}`,
       idioma,
     };
 
@@ -65,7 +68,7 @@ export default function BotoesControleViagem({
       }
       setStatusEnvio({
         tipo: 'success',
-        mensagem: `Roteiro despachado via ${canalAtivo === 'email' ? 'E-mail' : 'WhatsApp'} para ${destinatario.trim()}.`,
+        mensagem: `Envio agendado via ${canalAtivo === 'email' ? 'E-mail' : 'WhatsApp'} para ${destinatario.trim()}.`,
       });
       setDestinatario('');
       setCanalAtivo(null);
@@ -80,7 +83,7 @@ export default function BotoesControleViagem({
             payload_resumo: { canal: canalAtivo, destino: roteiro.destino },
             idioma,
           },
-          userId
+          userId,
         );
       }
       setStatusEnvio({
@@ -93,54 +96,40 @@ export default function BotoesControleViagem({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.5rem' }}>
+    <div className="send-options">
+      <div className="quick-actions">
         <button
           type="button"
           onClick={handleAbrirGoogleMaps}
           className="btn-outline"
-          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', fontSize: '0.8rem' }}
+          aria-label="Abrir no Google Maps"
         >
-          🗺️ Abrir no Maps
+          <Map size={17} />
+          Maps
         </button>
-
         <button
           type="button"
+          disabled={emEnvio}
+          aria-expanded={canalAtivo === 'email'}
           onClick={() => handleSelecionarCanal('email')}
           className="btn-outline"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '0.4rem',
-            fontSize: '0.8rem',
-            color: 'var(--accent-primary)',
-            borderColor: canalAtivo === 'email' ? 'var(--accent-primary)' : 'var(--border-color)',
-            background: canalAtivo === 'email' ? 'rgba(56, 189, 248, 0.12)' : 'transparent',
-          }}
+          aria-label="Enviar por e-mail"
         >
-          📧 Enviar por E-mail
+          <Mail size={17} />
+          E-mail
         </button>
-
         <button
           type="button"
+          disabled={emEnvio}
+          aria-expanded={canalAtivo === 'whatsapp'}
           onClick={() => handleSelecionarCanal('whatsapp')}
           className="btn-outline"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '0.4rem',
-            fontSize: '0.8rem',
-            color: '#22c55e',
-            borderColor: canalAtivo === 'whatsapp' ? '#22c55e' : 'var(--border-color)',
-            background: canalAtivo === 'whatsapp' ? 'rgba(34, 197, 94, 0.12)' : 'transparent',
-          }}
+          aria-label="Enviar por WhatsApp"
         >
-          💬 Enviar por WhatsApp
+          <MessageCircle size={17} />
+          WhatsApp
         </button>
       </div>
-
       {canalAtivo && (
         <form
           onSubmit={handleEnviarMulticanal}
@@ -171,7 +160,7 @@ export default function BotoesControleViagem({
             value={destinatario}
             onChange={(e) => setDestinatario(e.target.value)}
             required
-            style={{ flex: 1, marginBottom: 0 }}
+            style={{ flex: '1 1 200px', marginBottom: 0 }}
           />
           <button
             type="submit"
@@ -180,7 +169,7 @@ export default function BotoesControleViagem({
             aria-busy={emEnvio}
             style={{ width: 'auto', padding: '8px 16px' }}
           >
-            {emEnvio ? 'Enviando...' : 'Despachar'}
+            {emEnvio ? 'Enviando...' : 'Enviar'}
           </button>
         </form>
       )}
@@ -193,8 +182,12 @@ export default function BotoesControleViagem({
             fontSize: '0.85rem',
             padding: '8px 12px',
             borderRadius: 'var(--radius-sm)',
-            background: statusEnvio.tipo === 'success' ? 'rgba(16, 124, 16, 0.12)' : 'rgba(197, 15, 31, 0.12)',
-            color: statusEnvio.tipo === 'success' ? 'var(--accent-secondary)' : 'var(--accent-danger)',
+            background:
+              statusEnvio.tipo === 'success'
+                ? 'rgba(16, 124, 16, 0.12)'
+                : 'rgba(197, 15, 31, 0.12)',
+            color:
+              statusEnvio.tipo === 'success' ? 'var(--accent-secondary)' : 'var(--accent-danger)',
           }}
         >
           {statusEnvio.mensagem}

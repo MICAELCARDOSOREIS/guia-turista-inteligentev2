@@ -9,6 +9,8 @@ export function useSessionTimer(usuario) {
       return;
     }
 
+    setTempoRestanteSegundos(usuario.expiraEm
+      ? Math.max(0, Math.ceil((usuario.expiraEm - Date.now()) / 1000)) : 7200);
     const interval = setInterval(() => {
       setTempoRestanteSegundos((prev) => (prev > 0 ? prev - 1 : 0));
     }, 1000);

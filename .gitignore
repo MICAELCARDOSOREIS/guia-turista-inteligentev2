@@ -20,6 +20,7 @@ frontend/.vite/
 # Variáveis de ambiente sensíveis e bancos locais
 .env
 backend/.env
+.guara.json
 *.db
 *.sqlite3
 

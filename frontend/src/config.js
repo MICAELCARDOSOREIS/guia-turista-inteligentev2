@@ -1,8 +1,10 @@
-export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8001/api/v1';
+export const API_BASE_URL = globalThis.GUIA_CONFIG?.api || import.meta.env.VITE_API_URL ||
+  (import.meta.env.PROD ? '/api/v1' : 'http://localhost:8001/api/v1');
 
 export const GOOGLE_CLIENT_ID =
+  globalThis.GUIA_CONFIG?.google ||
   import.meta.env.VITE_GOOGLE_CLIENT_ID ||
-  'mock-google-client-id.apps.googleusercontent.com';
+  '';
 
 export const APP_CONFIG = {
   TITULO: 'Guia do Turista Inteligente',

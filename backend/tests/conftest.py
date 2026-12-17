@@ -1,5 +1,6 @@
 """Fixtures compartilhadas para suíte de testes FastAPI, HTTPX e SQLAlchemy."""
 
+import os
 from contextlib import contextmanager
 from datetime import datetime, timezone
 
@@ -11,24 +12,25 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
-from app.core.config import get_settings
+from app.core.database import engine as banco_real
 from app.core.database import get_db
 from app.main import app
 from app.models import Base
 
 
-@pytest.fixture(autouse=True)
-def isolar_viagens_file(tmp_path, monkeypatch):
-    """Isola settings.VIAGENS_FILE em diretório temporário para não sujar static/data/viagens.json."""
-    settings = get_settings()
-    arquivo_teste = tmp_path / "viagens.json"
-    monkeypatch.setattr(settings, "VIAGENS_FILE", arquivo_teste)
-    yield arquivo_teste
-
-
 @pytest.fixture
 def session():
     """Fornece sessão SQLAlchemy isolada em SQLite in-memory com StaticPool."""
+    if os.getenv("TESTAR_POSTGRES") == "1":
+        assert banco_real.dialect.name == "postgresql"
+        with banco_real.connect() as conexao:
+            transacao = conexao.begin()
+            try:
+                with Session(conexao, join_transaction_mode="create_savepoint") as sessao:
+                    yield sessao
+            finally:
+                transacao.rollback()
+        return
     engine = create_engine(
         "sqlite:///:memory:",
         connect_args={"check_same_thread": False},
@@ -79,6 +81,8 @@ def client(session: Session):
 
     app.dependency_overrides[get_db] = get_db_override
     with TestClient(app) as test_client:
+        login = test_client.post("/api/v1/auth/visitante").json()
+        test_client.headers["Authorization"] = "Bearer " + login["token"]
         yield test_client
     app.dependency_overrides.clear()
 
@@ -86,10 +90,42 @@ def client(session: Session):
 @pytest_asyncio.fixture
 async def async_client(session: Session):
     """Fornece AsyncClient HTTPX contra a aplicação ASGI com sessão in-memory."""
+
     def get_db_override():
         yield session
 
     app.dependency_overrides[get_db] = get_db_override
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+        login = (await ac.post("/api/v1/auth/visitante")).json()
+        ac.headers["Authorization"] = "Bearer " + login["token"]
         yield ac
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def criar_roteiro(session):
+    import jwt
+    from sqlalchemy import select
+
+    from app.core.config import get_settings
+    from app.models import Roteiro, Usuario
+
+    def criar(cliente, codigo):
+        token = cliente.headers["Authorization"].split()[1]
+        uid = jwt.decode(token, get_settings().SECRET_KEY, algorithms=["HS256"])["sub"]
+        dono = session.scalar(select(Usuario).where(Usuario.user_id == uid))
+        session.add(
+            Roteiro(
+                codigo=codigo,
+                usuario_id=dono.id,
+                origem_cidade="Teresina",
+                origem_uf="PI",
+                destino_cidade="Piripiri",
+                destino_uf="PI",
+                dados={"id": codigo, "destino": "Piripiri", "guia": "Guia de Piripiri"},
+            )
+        )
+        session.commit()
+        return uid
+
+    return criar

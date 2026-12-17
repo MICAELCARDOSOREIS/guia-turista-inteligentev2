@@ -11,7 +11,10 @@
     "lint": "echo 'All clean'"
   },
   "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource-variable/fraunces": "^5.3.2",
     "leaflet": "^1.9.4",
+    "lucide-react": "^1.93.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

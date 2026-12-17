@@ -50,7 +50,7 @@ async def test_planejar_respeita_header_accept_language_en(async_client: AsyncCl
     res = await async_client.post(
         "/api/v1/roteiros/planejar",
         json=payload,
-        headers={"Accept-Language": "en-US,en;q=0.9", "X-User-Id": "usr_lang_en"},
+        headers={"Accept-Language": "en-US,en;q=0.9"},
     )
     assert res.status_code == 200
     dados = res.json()
@@ -91,8 +91,9 @@ async def test_chat_multilingue_considera_preferencias_e_accept_language(async_c
     ],
 )
 async def test_despachar_roteiro_email_e_whatsapp(
-    async_client: AsyncClient, monkeypatch, canal: str, destinatario: str
+    async_client: AsyncClient, monkeypatch, criar_roteiro, canal: str, destinatario: str
 ):
+    criar_roteiro(async_client, "rot_abc123")
     webhooks_enviados = []
 
     async def mock_despachar_n8n(payload_dict):

@@ -47,27 +47,34 @@ Principais variáveis configuradas via `backend/.env` (gerenciadas em `backend/a
 | Variável | Descrição | Valor Padrão / Exemplo |
 |---|---|---|
 | `PORT` / `HOST` | Porta e host do servidor ASGI | `8001` / `0.0.0.0` |
-| `SECRET_KEY` | Chave de sessão JWT/visitante | `guia-turista-secret-key-2026-production` |
-| `GOOGLE_CLIENT_ID` | Client ID OAuth Google | `mock-google-client-id.apps.googleusercontent.com` |
+| `SECRET_KEY` | Chave de sessão JWT/visitante | `openssl rand -hex 48` |
+| `GOOGLE_CLIENT_ID` | Client ID OAuth Google | `mesmo valor de VITE_GOOGLE_CLIENT_ID` |
 | `GEMINI_API_KEY` | Chave da API Google Gemini (opcional; há fallback determinístico) | `""` |
 | `GEMINI_MODEL` | Modelo Gemini utilizado para guias e chat | `gemini-1.5-flash` |
 | `N8N_WEBHOOK_URL` | Webhook de produção para novos pontos turísticos | `https://.../webhook/turismo-novo-ponto` |
 | `N8N_WEBHOOK_TEST_URL` | Webhook de depuração do n8n | `https://.../webhook-test/turismo-novo-ponto` |
 | `N8N_DLQ_WEBHOOK_URL` | Webhook n8n da Dead Letter Queue | `https://.../webhook/turismo-dlq` |
 | `N8N_DESPACHAR_WEBHOOK_URL` | Webhook n8n de despacho multicanal (E-mail/WhatsApp) | `https://.../webhook/turismo-despachar-roteiro` |
-| `SUPPORT_API_KEY` | Chave compartilhada no header `X-Support-Key` para ChatOps | `guia-turista-support-key-2026` |
+| `SUPPORT_API_KEY` | Chave compartilhada no header `X-Support-Key` para ChatOps | `openssl rand -hex 32` |
 | `CORS_ORIGINS` | Origens permitidas para o frontend | `["http://localhost:5173", ...]` |
 
 ---
 
 ## ⚡ Como Executar a Aplicação Completa
 
-Abra dois terminais na raiz do projeto:
+O backend usa PostgreSQL 16 na porta local 55432. Na primeira instalação, copie `backend/.env.example` para `backend/.env` e `frontend/.env.example` para `frontend/.env`. Preserve arquivos já configurados. Gere a senha com `openssl rand -hex 24`, preencha `POSTGRES_PASSWORD` e substitua `SENHA` em `DATABASE_URL` pelo mesmo valor. Gere valores independentes para `SECRET_KEY` e `SUPPORT_API_KEY` e descomente essas variáveis. Use a mesma chave de suporte no ambiente do n8n.
+
+Para o login Google, configure o mesmo Client ID Web nos dois ambientes e autorize a origem `http://localhost:5173` no Google Cloud. O acesso de visitante dispensa conta Google.
+
+Abra dois terminais na raiz do projeto.
 
 ### Terminal 1 — Backend FastAPI (`:8001`)
 ```bash
 cd backend
+uv sync
+docker compose up -d --wait db
 source .venv/bin/activate
+python -m alembic upgrade head
 uvicorn app.main:app --reload --port 8001
 ```
 - **API REST Online:** [http://localhost:8001](http://localhost:8001)
@@ -79,22 +86,36 @@ uvicorn app.main:app --reload --port 8001
 ### Terminal 2 — Frontend SPA React 19 (`:5173`)
 ```bash
 cd frontend
+npm ci
 npm run dev
 ```
 - **Aplicação Web:** [http://localhost:5173](http://localhost:5173)
 
 ---
 
+## Demonstração no Swagger
+
+1. Abra `/docs` e execute `POST /api/v1/auth/visitante`. Copie o campo `token` e cole em **Authorize**.
+2. Execute `POST /api/v1/roteiros/planejar`. Consulte `GET /api/v1/roteiros/minhas-viagens` e anote o identificador. A tabela `roteiros` guarda o proprietário em `usuario_id` e o conteúdo completo em `dados`.
+3. Crie outro visitante e troque o token em **Authorize**. A lista será independente. Excluir o roteiro anterior retorna 404.
+4. Execute `POST /api/v1/auth/logout` e consulte a lista com o token revogado. O resultado esperado é 401.
+
+Os tokens duram duas horas para visitantes e 24 horas para contas Google. Um novo login Google substitui a sessão anterior da conta. A interface guarda a sessão na aba atual. Para retornar ao histórico em outra sessão, planeje a viagem autenticado com Google.
+
+### Migração opcional da versão local anterior
+
+Execute `python migrar_legado.py` dentro de `backend` somente após o Alembic e antes do primeiro uso de um PostgreSQL vazio. O script lê `guia_turista.db` e `static/data/viagens.json` sem alterá-los. Históricos antigos sem identidade comprovada ficam em contas isoladas com prefixo `legado_`. A API não consulta os arquivos antigos.
+
 ## 🧪 Como Executar a Suíte de Testes Automatizados
 
-Ambas as suítes contam com 100% de aprovação:
-
 ```bash
-# 1. Testes do Backend (42 testes):
+# 1. Testes do Backend:
 cd backend
-PYTHONPATH=. .venv/bin/pytest tests/ -v
+.venv/bin/python -m pytest -q
+# Usar PostgreSQL com reversão das transações de teste
+TESTAR_POSTGRES=1 .venv/bin/python -m pytest -q
 
-# 2. Testes do Frontend (9 testes):
+# 2. Testes do Frontend:
 cd ../frontend
 npm test
 ```

@@ -1,3 +1,4 @@
+import { MessagesSquare } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
 import { enviarMensagemChatApi, reportarErroDlqApi } from '../services/api';
 
@@ -19,6 +20,10 @@ export default function ChatRoteiro({ roteiro, idioma = 'pt-BR', userId = 'guest
     setErroChat(null);
   }, [roteiro?.id, roteiro?.destino]);
 
+  const log = React.useRef(null);
+  useEffect(() => {
+    if (log.current) log.current.scrollTop = log.current.scrollHeight;
+  }, [historico]);
   if (!roteiro) return null;
 
   const handleEnviar = async (e) => {
@@ -46,12 +51,14 @@ export default function ChatRoteiro({ roteiro, idioma = 'pt-BR', userId = 'guest
           idioma,
         },
         userId,
-        idioma
+        idioma,
       );
 
       const respostaTexto = data?.resposta || 'Roteiro ajustado conforme suas preferências.';
       setHistorico([...historicoAtualizado, { role: 'assistant', content: respostaTexto }]);
     } catch (err) {
+      setMensagem(texto);
+      setHistorico(historico);
       reportarErroDlqApi(
         {
           origem: 'frontend:ChatRoteiro',
@@ -61,7 +68,7 @@ export default function ChatRoteiro({ roteiro, idioma = 'pt-BR', userId = 'guest
           payload_resumo: { destino: roteiro.destino, idioma },
           idioma,
         },
-        userId
+        userId,
       );
       setErroChat('Não foi possível consultar a IA agora. Tente novamente em instantes.');
       setHistorico([
@@ -78,18 +85,35 @@ export default function ChatRoteiro({ roteiro, idioma = 'pt-BR', userId = 'guest
   };
 
   return (
-    <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+    <div
+      className="card trip-chat"
+      style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '0.5rem',
+        }}
+      >
         <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>
-          💬 Assistente de Roteiro IA ({roteiro.destino})
+          <MessagesSquare /> Converse com o guia
         </h3>
         <span className="badge badge-info" style={{ fontSize: '0.75rem' }}>
-          🌐 Idioma: {idioma}
+          {idioma}
         </span>
       </div>
 
       {/* Preferências de Diálogo */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.6rem' }}>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+          gap: '0.6rem',
+        }}
+      >
         <div>
           <label htmlFor="chatRitmo" className="form-label" style={{ fontSize: '0.78rem' }}>
             Ritmo de Viagem
@@ -147,15 +171,17 @@ export default function ChatRoteiro({ roteiro, idioma = 'pt-BR', userId = 'guest
 
       {/* Histórico de Mensagens */}
       <div
+        ref={log}
         role="log"
+        tabIndex={0}
         aria-live="polite"
         aria-label="Histórico da conversa com o assistente"
         style={{
           background: 'var(--bg-secondary)',
           borderRadius: 'var(--radius-sm)',
           padding: '0.75rem',
-          minHeight: 140,
-          maxHeight: 280,
+          minHeight: 80,
+          maxHeight: 210,
           overflowY: 'auto',
           display: 'flex',
           flexDirection: 'column',
@@ -165,7 +191,8 @@ export default function ChatRoteiro({ roteiro, idioma = 'pt-BR', userId = 'guest
       >
         {historico.length === 0 ? (
           <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', margin: 0 }}>
-            Converse com a IA para personalizar seu roteiro em <b>{roteiro.destino}</b> considerando seu ritmo, acompanhantes e preferências gastronômicas.
+            Converse com a IA para personalizar seu roteiro em <b>{roteiro.destino}</b> considerando
+            seu ritmo, acompanhantes e preferências gastronômicas.
           </p>
         ) : (
           historico.map((item, idx) => (
@@ -177,7 +204,7 @@ export default function ChatRoteiro({ roteiro, idioma = 'pt-BR', userId = 'guest
                 padding: '0.55rem 0.75rem',
                 borderRadius: 'var(--radius-sm)',
                 background: item.role === 'user' ? 'var(--accent-primary)' : 'var(--bg-card)',
-                color: item.role === 'user' ? '#ffffff' : 'var(--text-primary)',
+                color: item.role === 'user' ? 'var(--accent-primary-text)' : 'var(--text-primary)',
                 border: item.role === 'user' ? 'none' : '1px solid var(--border-color)',
                 fontSize: '0.88rem',
                 lineHeight: 1.5,
@@ -197,7 +224,11 @@ export default function ChatRoteiro({ roteiro, idioma = 'pt-BR', userId = 'guest
       )}
 
       {/* Formulário de Envio */}
-      <form onSubmit={handleEnviar} aria-busy={enviando} style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+      <form
+        onSubmit={handleEnviar}
+        aria-busy={enviando}
+        style={{ display: 'flex', gap: '8px', alignItems: 'center' }}
+      >
         <label htmlFor="chatMensagemInput" className="sr-only">
           Mensagem para o assistente de roteiro
         </label>
@@ -209,7 +240,7 @@ export default function ChatRoteiro({ roteiro, idioma = 'pt-BR', userId = 'guest
           value={mensagem}
           onChange={(e) => setMensagem(e.target.value)}
           disabled={enviando}
-          style={{ flex: 1, marginBottom: 0 }}
+          style={{ flex: '1 1 180px', marginBottom: 0 }}
         />
         <button
           type="submit"

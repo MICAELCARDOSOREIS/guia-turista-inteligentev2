@@ -1,7 +1,9 @@
 """Configurações Pydantic-Settings do Guia do Turista Inteligente v2."""
 
+import secrets
 from functools import lru_cache
 from pathlib import Path
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -22,11 +24,18 @@ class Settings(BaseSettings):
     HOST: str = "0.0.0.0"
 
     # Banco de Dados (Twelve-Factor via .env)
-    DATABASE_URL: str = "sqlite:///./guia_turista.db"
+    DATABASE_URL: str = "postgresql+psycopg://guia@localhost:55432/guia_turista"
+
+    @field_validator("DATABASE_URL")
+    @classmethod
+    def usar_psycopg(cls, valor: str) -> str:
+        if valor.startswith(("postgres://", "postgresql://")):
+            return "postgresql+psycopg://" + valor.split("://", 1)[1]
+        return valor
 
     # Segurança e Sessão
-    SECRET_KEY: str = "guia-turista-secret-key-2026-production"
-    GOOGLE_CLIENT_ID: str = "mock-google-client-id.apps.googleusercontent.com"
+    SECRET_KEY: str = secrets.token_urlsafe(48)
+    GOOGLE_CLIENT_ID: str = ""
     VISITANTE_TTL_HOURS: int = 2
 
     # IA e Provedores Externos
@@ -45,7 +54,7 @@ class Settings(BaseSettings):
     N8N_ROTEIRO_WEBHOOK_URL: str = "https://n8n-363358277608.us-west1.run.app/webhook/turismo-despachar-roteiro"
 
     # Suporte & ChatOps (Telegram)
-    SUPPORT_API_KEY: str = "guia-turista-support-key-2026"
+    SUPPORT_API_KEY: str = secrets.token_urlsafe(32)
 
     # CORS
     CORS_ORIGINS: list[str] = [
@@ -57,7 +66,6 @@ class Settings(BaseSettings):
 
     # Armazenamento
     DATA_DIR: Path = STATIC_DATA_DIR
-    VIAGENS_FILE: Path = STATIC_DATA_DIR / "viagens.json"
 
 
 @lru_cache

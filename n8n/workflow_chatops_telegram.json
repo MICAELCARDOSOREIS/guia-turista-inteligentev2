@@ -92,7 +92,7 @@
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            { "name": "X-Support-Key", "value": "={{ $env.SUPPORT_API_KEY || 'guia-turista-support-key-2026' }}" }
+            { "name": "X-Support-Key", "value": "={{ $env.SUPPORT_API_KEY }}" }
           ]
         }
       },
@@ -108,7 +108,7 @@
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            { "name": "X-Support-Key", "value": "={{ $env.SUPPORT_API_KEY || 'guia-turista-support-key-2026' }}" }
+            { "name": "X-Support-Key", "value": "={{ $env.SUPPORT_API_KEY }}" }
           ]
         }
       },
@@ -124,7 +124,7 @@
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            { "name": "X-Support-Key", "value": "={{ $env.SUPPORT_API_KEY || 'guia-turista-support-key-2026' }}" }
+            { "name": "X-Support-Key", "value": "={{ $env.SUPPORT_API_KEY }}" }
           ]
         }
       },
@@ -141,7 +141,7 @@
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            { "name": "X-Support-Key", "value": "={{ $env.SUPPORT_API_KEY || 'guia-turista-support-key-2026' }}" }
+            { "name": "X-Support-Key", "value": "={{ $env.SUPPORT_API_KEY }}" }
           ]
         }
       },

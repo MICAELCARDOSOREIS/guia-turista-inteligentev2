@@ -39,8 +39,16 @@ vi.mock('leaflet', () => ({
     tileLayer: vi.fn(() => ({ addTo: vi.fn() })),
     layerGroup: layerGroupMock,
     polyline: vi.fn(() => ({
-      addTo: vi.fn(() => ({ getBounds: vi.fn(() => [[0, 0], [1, 1]]) })),
-      getBounds: vi.fn(() => [[0, 0], [1, 1]]),
+      addTo: vi.fn(() => ({
+        getBounds: vi.fn(() => [
+          [0, 0],
+          [1, 1],
+        ]),
+      })),
+      getBounds: vi.fn(() => [
+        [0, 0],
+        [1, 1],
+      ]),
     })),
     marker: markerMock,
     divIcon: vi.fn((opts) => opts),
@@ -81,7 +89,11 @@ const ROTEIRO_MOCK = {
     perda_elevacao_m: 165,
     altitude_maxima_m: 210,
     penalizacao_consumo_pct: 1.5,
-    perfil: [{ km: 0, elevacao: 72 }, { km: 165, elevacao: 160 }, { km: 330, elevacao: 12 }],
+    perfil: [
+      { km: 0, elevacao: 72 },
+      { km: 165, elevacao: 160 },
+      { km: 330, elevacao: 12 },
+    ],
   },
   custos: {
     tipo_propulsao: 'combustao',
@@ -164,9 +176,9 @@ describe('Componente MapaRota', () => {
     expect(popupAnp).toContain('Comercial de Combustíveis Serra Grande S.A.');
 
     // Verifica badges limpos e controles de viagem sem poluição visual
-    expect(screen.getByText(/330\.5 km/i)).toBeDefined();
+    expect(screen.getByText(/330,5 km/i)).toBeDefined();
     expect(screen.getByText(/4h 30m/i)).toBeDefined();
     expect(screen.getByText(/0 Paradas Sugeridas/i)).toBeDefined();
-    expect(screen.getByText(/Estimativa de Despesas & Rateio/i)).toBeDefined();
+    expect(screen.getByText(/Custos e divisão/i)).toBeDefined();
   });
 });

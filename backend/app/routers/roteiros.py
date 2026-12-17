@@ -9,12 +9,10 @@ from typing import Annotated, Any
 import httpx
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Path, Query, Request, Response, status
 from fastapi.responses import StreamingResponse
-from sqlalchemy.orm import Session
 
 from app.core.catalogo import DESTINOS_CATALOGO
 from app.core.config import SUPPORT_API_KEY, get_settings
-from app.core.database import get_db
-from app.core.dependencies import obter_http_client, obter_usuario_ativo
+from app.core.dependencies import Banco, UsuarioAtivo, obter_http_client
 from app.models import Roteiro
 from app.routers.telemetria import INICIO_SERVIDOR, incrementar_metricas, obter_telemetria
 from app.schemas.roteiros import (
@@ -48,12 +46,7 @@ from app.services.postos_service import (
     consultar_postos_anp_rota,
 )
 from app.services.rota_service import calcular_rota_osrm_async
-from app.services.storage_service import (
-    atualizar_visita_atrativo,
-    listar_viagens_usuario,
-    remover_viagem,
-    salvar_nova_viagem,
-)
+from app.services.storage_service import listar_viagens_usuario, obter_viagem
 
 settings = get_settings()
 router = APIRouter(prefix="/roteiros", tags=["Roteiros Turísticos"])
@@ -79,11 +72,12 @@ async def despachar_roteiro_n8n_background(payload_dict: dict[str, Any]):
 async def planejar_roteiro(
     payload: RoteiroRequest,
     request: Request,
-    background_tasks: BackgroundTasks,
-    db: Annotated[Session, Depends(get_db)],
+    db: Banco,
+    usuario: UsuarioAtivo,
     client: httpx.AsyncClient = Depends(obter_http_client),
-    user_id_ativo: str = Depends(obter_usuario_ativo),
 ):
+    user_id_ativo = usuario.id
+    db.commit()
     inicio_req = time.perf_counter()
 
     # 1. Detecção precoce de cancelamento do cliente
@@ -174,6 +168,7 @@ async def planejar_roteiro(
         roteiro_id = f"rot_{uuid.uuid4().hex[:10]}"
         roteiro_orm = Roteiro(
             codigo=roteiro_id,
+            usuario_id=user_id_ativo,
             origem_cidade=payload.origem_cidade,
             origem_uf=payload.origem_uf,
             destino_cidade=payload.destino_cidade,
@@ -184,8 +179,6 @@ async def planejar_roteiro(
             idioma=normalizar_idioma(idioma_req),
             guia_texto=guia_texto,
         )
-        db.add(roteiro_orm)
-        db.commit()
         resultado = {
             "id": roteiro_id,
             "origem": nome_o,
@@ -207,9 +200,9 @@ async def planejar_roteiro(
             "criado_em": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         }
 
-        # BackgroundTasks: persistência atômica da viagem sem atrasar a resposta
-        if not await request.is_disconnected():
-            background_tasks.add_task(salvar_nova_viagem, user_id=user_id_ativo, roteiro=resultado)
+        roteiro_orm.dados = resultado
+        db.add(roteiro_orm)
+        db.commit()
 
         tempo_total_ms = (time.perf_counter() - inicio_req) * 1000.0
         incrementar_metricas(tempo_total_ms)
@@ -314,18 +307,17 @@ async def exportar_gpx(
 
 
 @router.get("/minhas-viagens", summary="Lista viagens salvas do usuário ativo")
-async def minhas_viagens(user_id_ativo: str = Depends(obter_usuario_ativo)):
-    return listar_viagens_usuario(user_id_ativo)
+async def minhas_viagens(db: Banco, usuario: UsuarioAtivo):
+    return listar_viagens_usuario(db, usuario.id)
 
 
 @router.delete("/{roteiro_id}", summary="Exclusão pontual de viagem")
 async def excluir_viagem(
     roteiro_id: Annotated[str, Path(min_length=1, description="Identificador do roteiro")],
-    user_id_ativo: str = Depends(obter_usuario_ativo),
+    db: Banco, usuario: UsuarioAtivo,
 ):
-    sucesso = remover_viagem(user_id_ativo, roteiro_id)
-    if not sucesso:
-        raise HTTPException(status_code=404, detail="Roteiro não encontrado para exclusão.")
+    db.delete(obter_viagem(db, usuario.id, roteiro_id))
+    db.commit()
     return {"status": "ok", "mensagem": "Roteiro excluído com sucesso."}
 
 
@@ -333,18 +325,27 @@ async def excluir_viagem(
 async def marcar_visita(
     roteiro_id: Annotated[str, Path(min_length=1, description="Identificador do roteiro")],
     payload: VisitaPatchRequest,
-    user_id_ativo: str = Depends(obter_usuario_ativo),
+    db: Banco, usuario: UsuarioAtivo,
 ):
-    sucesso = atualizar_visita_atrativo(user_id_ativo, roteiro_id, payload.atrativo, payload.visitado)
-    return {"status": "ok", "visitado": payload.visitado, "atualizado": sucesso}
+    roteiro = obter_viagem(db, usuario.id, roteiro_id)
+    visitados = set(roteiro.dados.get("atrativos_visitados", []))
+    if payload.visitado:
+        visitados.add(payload.atrativo)
+    else:
+        visitados.discard(payload.atrativo)
+    roteiro.dados = {**roteiro.dados, "atrativos_visitados": sorted(visitados)}
+    db.commit()
+    return {"status": "ok", "visitado": payload.visitado, "atualizado": True}
 
 
 @router.post("/compartilhar", summary="Compartilhamento em segundo plano")
 async def compartilhar_roteiro(
     roteiro_id: Annotated[str, Query(min_length=1, description="Identificador do roteiro")],
     payload: CompartilharRequest,
+    db: Banco, usuario: UsuarioAtivo,
     background_tasks: BackgroundTasks,
 ):
+    obter_viagem(db, usuario.id, roteiro_id)
     background_tasks.add_task(
         despachar_compartilhamento_background,
         roteiro_id=roteiro_id,
@@ -381,10 +382,13 @@ async def chat_guia_ia(payload: GuiaChatRequest, request: Request):
 )
 async def despachar_roteiro(
     payload: DespachoRoteiroRequest,
+    db: Banco, usuario: UsuarioAtivo,
     background_tasks: BackgroundTasks,
 ):
     """Agenda o envio do roteiro para o webhook do n8n em segundo plano."""
+    roteiro = obter_viagem(db, usuario.id, payload.roteiro_id)
     dados_webhook = payload.model_dump()
+    dados_webhook.update(destino=roteiro.dados["destino"], guia_texto=roteiro.dados["guia"])
     background_tasks.add_task(despachar_roteiro_n8n_background, dados_webhook)
     return {
         "status": "agendado",
@@ -444,10 +448,13 @@ class RoteirosController:
     async def despachar_roteiro(
         self,
         payload: DespacharRoteiroN8NRequest | DespachoRoteiroRequest,
+        db: Banco, usuario: UsuarioAtivo,
         background_tasks: BackgroundTasks,
     ) -> DespacharRoteiroN8NResponse:
         """Despacha o roteiro via BackgroundTasks para orquestração multicanal no n8n."""
+        roteiro = obter_viagem(db, usuario.id, payload.roteiro_id)
         dados_webhook = payload.model_dump()
+        dados_webhook.update(destino=roteiro.dados["destino"], guia_texto=roteiro.dados["guia"])
         background_tasks.add_task(self.n8n_service.despachar_roteiro, dados_webhook)
         return DespacharRoteiroN8NResponse(
             status="agendado",

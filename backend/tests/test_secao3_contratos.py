@@ -50,7 +50,9 @@ def test_get_postos_municipio_piripiri():
     assert "06.842.190/0001-32" in cnpjs
 
 
-def test_post_despachar_n8n_retorna_202():
+def test_post_despachar_n8n_retorna_202(client, criar_roteiro, monkeypatch):
+    criar_roteiro(client, "rot_n8n_01")
+    monkeypatch.setattr(N8NService, "despachar_roteiro", AsyncMock(return_value=True))
     payload = {
         "roteiro_id": "rot_n8n_01",
         "canal": "whatsapp",

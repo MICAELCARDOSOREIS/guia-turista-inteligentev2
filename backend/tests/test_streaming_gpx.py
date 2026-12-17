@@ -1,13 +1,6 @@
 import pytest
 from app.services.gpx_service import gerar_xml_gpx
 from app.services.gemini_service import gerar_guia_ia_stream_async
-from app.services.storage_service import (
-    salvar_nova_viagem,
-    listar_viagens_usuario,
-    remover_viagem,
-    atualizar_visita_atrativo,
-)
-
 @pytest.mark.asyncio
 async def test_gerar_guia_stream():
     chunks = []
@@ -33,31 +26,3 @@ def test_gerar_xml_gpx():
     assert '<gpx version="1.1"' in gpx
     assert '<trkpt lat="-5.0892" lon="-42.8016">' in gpx
     assert '</gpx>' in gpx
-
-def test_storage_service_crud(tmp_path):
-    user_id = "test_user_storage"
-    roteiro_mock = {
-        "id": "roteiro_test_1",
-        "origem": "Teresina",
-        "destino": "Parnaíba",
-        "distancia_km": 340.0,
-        "atrativos_visitados": []
-    }
-
-    # Salva
-    salvo = salvar_nova_viagem(user_id, roteiro_mock)
-    assert salvo is True
-
-    # Lista
-    viagens = listar_viagens_usuario(user_id)
-    assert len(viagens) >= 1
-    assert any(v["id"] == "roteiro_test_1" for v in viagens)
-
-    # Atualiza visita
-    atualizado = atualizar_visita_atrativo(user_id, "roteiro_test_1", "Delta do Parnaíba", True)
-    assert atualizado is True
-
-    # Remove
-    removido = remover_viagem(user_id, "roteiro_test_1")
-    assert removido is True
-    assert not any(v["id"] == "roteiro_test_1" for v in listar_viagens_usuario(user_id))

@@ -32,17 +32,12 @@ vi.mock('leaflet', () => {
 vi.mock('../services/api', () => ({
   setIdiomaApi: vi.fn(),
   reportarErroDlqApi: vi.fn().mockResolvedValue({ data: { status: 'accepted' } }),
-  loginVisitanteApi: vi.fn().mockResolvedValue({
-    data: {
-      token: 'tok_test',
-      usuario: { user_id: 'guest_test', nome: 'Visitante', is_visitante: true },
-    },
-  }),
-  listarMinhasViagensApi: vi.fn().mockResolvedValue({ data: [] }),
+  obterMinhasViagensApi: vi.fn().mockResolvedValue({ data: [] }),
   calcularCustosApi: vi.fn().mockResolvedValue({ data: {} }),
   despacharRoteiroApi: vi.fn().mockResolvedValue({ data: { status: 'agendado' } }),
 }));
 
+import { ativar } from '../services/visitanteStorage';
 import App from '../App';
 import Header from './Header';
 import Toast from './Toast';
@@ -53,10 +48,13 @@ describe('Acessibilidade Fluent 2 Web & WCAG 2.2 AA', () => {
     vi.clearAllMocks();
   });
 
-  it('App.jsx possui skip-link para #conteudo-principal e landmark main com id="conteudo-principal"', () => {
+  it('App.jsx possui skip-link para #conteudo-principal e landmark main com id="conteudo-principal"', async () => {
+    ativar({ token: 'tok_test', usuario: {
+      user_id: 'guest_test', is_visitante: true, expiraEm: Date.now() + 7200000,
+    } });
     render(<App />);
 
-    const skipLink = screen.getByRole('link', { name: /Pular para o conteúdo principal/i });
+    const skipLink = await screen.findByRole('link', { name: /Pular para o conteúdo principal/i });
     expect(skipLink).toBeDefined();
     expect(skipLink.getAttribute('href')).toBe('#conteudo-principal');
     expect(skipLink.className).toContain('skip-link');

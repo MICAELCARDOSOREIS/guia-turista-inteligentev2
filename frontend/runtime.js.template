@@ -1,0 +1,4 @@
+window.GUIA_CONFIG = {
+  api: "${VITE_API_URL}",
+  google: "${VITE_GOOGLE_CLIENT_ID}"
+};

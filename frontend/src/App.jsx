@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import Header from './components/Header';
 import RoteiroForm from './components/RoteiroForm';
-import MapaRota from './components/MapaRota';
+import { ArrowLeft } from 'lucide-react';
 import RoteiroResult from './components/RoteiroResult';
 import HistoricoViagens from './components/HistoricoViagens';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -30,6 +30,39 @@ const IDIOMAS_SUPORTADOS = [
 ];
 
 export default function App() {
+  const auth = useAuth();
+  if (!auth.usuario)
+    return auth.erro ? (
+      <main role="alert">
+        {auth.erro} <button onClick={auth.mudarParaModoVisitante}>Tentar novamente</button>
+      </main>
+    ) : (
+      <main role="status">Iniciando sessão…</main>
+    );
+  return <Aplicacao key={auth.usuario.user_id} auth={auth} />;
+}
+
+function Aplicacao({ auth }) {
+  const [pagina, setPagina] = useState(() =>
+    location.hash === '#viagens' ? 'viagens' : 'planejar',
+  );
+  const [exibir, setExibir] = useState(false);
+  const [viajantes, setViajantes] = useState(1);
+  const resultado = React.useRef(null);
+  function navegar(id) {
+    setPagina(id);
+    setExibir(false);
+    if (location.hash !== '#' + id) history.pushState(null, '', '#' + id);
+    window.scrollTo?.(0, 0);
+  }
+  useEffect(() => {
+    const voltar = () => {
+      setPagina(location.hash === '#viagens' ? 'viagens' : 'planejar');
+      setExibir(false);
+    };
+    window.addEventListener('popstate', voltar);
+    return () => window.removeEventListener('popstate', voltar);
+  }, []);
   const { theme, toggleTheme } = useTheme();
   const { toasts, addToast, removeToast } = useToasts();
   const isOnline = useNetworkStatus();
@@ -42,13 +75,17 @@ export default function App() {
     mudarParaModoVisitante,
     restaurarUsuarioGoogle,
     logoutCompleto,
-  } = useAuth();
+  } = auth;
 
   useEffect(() => {
     setIdiomaApi(idioma);
   }, [idioma]);
 
   const {
+    erroApi,
+    erroHistorico,
+    recarregarViagens,
+    lendoHistorico,
     roteiroAtual,
     setRoteiroAtual,
     viagensSalvas,
@@ -61,6 +98,13 @@ export default function App() {
     alternarVisitaAtrativo,
     despacharRoteiro,
   } = useViagem(usuario?.user_id, addToast, idioma);
+
+  useEffect(() => {
+    if (exibir && roteiroAtual && pagina === 'planejar') {
+      resultado.current?.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    }
+  }, [exibir, roteiroAtual?.id, pagina]);
 
   // Degradação graciosa: captura falhas globais não tratadas e reporta ao DLQ
   useEffect(() => {
@@ -75,7 +119,7 @@ export default function App() {
           payload_resumo: { idioma },
           idioma,
         },
-        userId
+        userId,
       );
       addToast('Ocorreu uma instabilidade inesperada. O suporte foi notificado.', 'warning');
     };
@@ -91,7 +135,7 @@ export default function App() {
           payload_resumo: { idioma },
           idioma,
         },
-        userId
+        userId,
       );
     };
 
@@ -103,16 +147,6 @@ export default function App() {
     };
   }, [usuario?.user_id, idioma, addToast]);
 
-  // Listener para evento customizado de simulação de Google Login
-  useEffect(() => {
-    const handleGoogleMock = (e) => {
-      loginGoogleSucesso(e.detail);
-      addToast(`Bem-vindo(a), ${e.detail.nome}!`, 'success');
-    };
-    window.addEventListener('login_google_mock', handleGoogleMock);
-    return () => window.removeEventListener('login_google_mock', handleGoogleMock);
-  }, [loginGoogleSucesso, addToast]);
-
   return (
     <ErrorBoundary>
       <div className="app-layout">
@@ -122,116 +156,91 @@ export default function App() {
 
         <Header
           usuario={usuario}
+          idioma={idioma}
+          idiomas={IDIOMAS_SUPORTADOS}
+          onIdioma={setIdioma}
+          navegar={navegar}
+          pagina={pagina}
           googleSalvo={googleSalvo}
           theme={theme}
           onToggleTheme={toggleTheme}
-          onMudarVisitante={() => {
-            mudarParaModoVisitante();
-            addToast('Sessão alterada para Visitante Temporário (TTL 2h).', 'info');
-          }}
-          onRestaurarGoogle={() => {
-            restaurarUsuarioGoogle();
-            addToast('Conta Google restaurada com sucesso!', 'success');
-          }}
-          onLogout={() => {
-            logoutCompleto();
-            addToast('Sessão encerrada.', 'info');
-          }}
+          onLoginGoogle={loginGoogleSucesso}
+          onMudarVisitante={mudarParaModoVisitante}
+          onRestaurarGoogle={restaurarUsuarioGoogle}
+          onLogout={logoutCompleto}
         />
-
-        {/* Barra de Idioma no Layout/Header */}
-        <div
-          role="region"
-          aria-label="Preferência de idioma"
-          style={{
-            background: 'var(--bg-secondary)',
-            borderBottom: '1px solid var(--border-color)',
-            padding: '8px 24px',
-            display: 'flex',
-            justifyContent: 'flex-end',
-            alignItems: 'center',
-            gap: '8px',
-          }}
-        >
-          <label htmlFor="seletorIdioma" style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-            🌐 Idioma:
-          </label>
-          <select
-            id="seletorIdioma"
-            aria-label="Seletor de idioma"
-            className="form-select"
-            style={{ width: 'auto', padding: '4px 12px', fontSize: '0.85rem' }}
-            value={idioma}
-            onChange={(e) => {
-              const novoIdioma = e.target.value;
-              setIdioma(novoIdioma);
-              setIdiomaApi(novoIdioma);
-            }}
-          >
-            {IDIOMAS_SUPORTADOS.map((lang) => (
-              <option key={lang.codigo} value={lang.codigo}>
-                {lang.label}
-              </option>
-            ))}
-          </select>
-          <span className="sr-only" role="status" aria-live="polite">
-            Idioma ativo: {idioma}
-          </span>
-        </div>
+        {auth.erro && <p role="alert">{auth.erro}</p>}
 
         {!isOnline && (
-          <div
-            role="status"
-            aria-live="polite"
-            style={{
-              background: 'var(--accent-danger)',
-              color: '#ffffff',
-              textAlign: 'center',
-              padding: '8px 16px',
-              fontSize: '0.875rem',
-              fontWeight: 600,
-            }}
-          >
-            ⚠️ Conexão offline detectada. O sistema operará em modo de contingência local.
-          </div>
+          <p className="notice" role="alert">
+            Você está sem conexão. Reconecte-se para criar ou salvar viagens.
+          </p>
         )}
-
-        <main id="conteudo-principal" tabIndex={-1} className="container app-main">
-          {/* Coluna Esquerda: Formulário de Parâmetros e Histórico */}
-          <aside style={{ display: 'flex', flexDirection: 'column' }}>
-            <RoteiroForm onSubmit={planejarViagem} carregando={carregando} />
+        <main id="conteudo-principal" tabIndex={-1}>
+          <div hidden={pagina !== 'planejar' || (exibir && !!roteiroAtual)}>
+            <RoteiroForm
+              onSubmit={async (dados, quantidade) => {
+                setViajantes(quantidade);
+                setExibir(false);
+                await planejarViagem(dados, () => setExibir(true));
+              }}
+              online={isOnline}
+              carregando={carregando}
+              erroApi={erroApi}
+              mostrarDestinos={!exibir}
+            />
+          </div>
+          {pagina === 'viagens' ? (
             <HistoricoViagens
               viagens={viagensSalvas}
-              roteiroAtual={roteiroAtual}
+              erro={erroHistorico}
+              carregando={lendoHistorico}
+              tentar={recarregarViagens}
+              planejar={() => navegar('planejar')}
               onSelecionar={(v) => {
+                navegar('planejar');
+                setViajantes(1);
                 setRoteiroAtual(v);
-                addToast(`Roteiro carregado: ${v.destino}`, 'info');
+                setExibir(true);
               }}
               onExcluir={excluirViagem}
             />
-          </aside>
-
-          {/* Coluna Direita: Mapa Leaflet e Resultados */}
-          <section style={{ display: 'flex', flexDirection: 'column' }}>
-            <MapaRota
-              roteiro={roteiroAtual}
-              userId={usuario?.user_id}
-              idioma={idioma}
-              textoGuiaStream={textoGuiaStream}
-              onDespachar={despacharRoteiro}
-              despachando={despachando}
-            />
-            <RoteiroResult
-              roteiro={roteiroAtual}
-              textoGuiaStream={textoGuiaStream}
-              streamingGuia={streamingGuia}
-              onAlternarVisita={alternarVisitaAtrativo}
-              idioma={idioma}
-              userId={usuario?.user_id}
-            />
-          </section>
+          ) : (
+            exibir &&
+            roteiroAtual && (
+              <section className="wrap results" key={roteiroAtual.id}>
+                <div className="trip-heading">
+                  <h1 tabIndex={-1} ref={resultado}>
+                    {roteiroAtual.origem} → {roteiroAtual.destino}
+                  </h1>
+                  <button
+                    className="btn-outline"
+                    onClick={() => {
+                      navegar('planejar');
+                      requestAnimationFrame(() =>
+                        document.getElementById('Origem')?.focus({ preventScroll: true }),
+                      );
+                    }}
+                  >
+                    <ArrowLeft size={17} />
+                    Voltar ao planejamento
+                  </button>
+                </div>
+                <RoteiroResult
+                  viajantes={viajantes}
+                  roteiro={roteiroAtual}
+                  userId={usuario.user_id}
+                  idioma={idioma}
+                  textoGuiaStream={textoGuiaStream}
+                  streamingGuia={streamingGuia}
+                  onAlternarVisita={alternarVisitaAtrativo}
+                  onDespachar={despacharRoteiro}
+                  despachando={despachando}
+                />
+              </section>
+            )
+          )}
         </main>
-
         <Footer />
         <Toast toasts={toasts} onRemove={removeToast} />
       </div>

@@ -83,7 +83,6 @@ def test_path_roteiro_id_delete_inexistente_retorna_404(
 ):
     res = client.delete(
         f"/api/v1/roteiros/{roteiro_id_inexistente}",
-        headers={"X-User-Id": "usr_path_test"},
     )
     assert res.status_code == 404
 

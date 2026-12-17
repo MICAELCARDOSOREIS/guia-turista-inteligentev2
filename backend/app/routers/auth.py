@@ -1,92 +1,87 @@
-"""Roteador de autenticação Google e controle de sessão híbrida."""
+"""Login Google e visitante com uma sessão ativa por conta."""
 
 import uuid
-from typing import Annotated
-import httpx
-from fastapi import APIRouter, Depends, HTTPException, status
+from datetime import datetime, timedelta, timezone
+
+import jwt
+from fastapi import APIRouter, HTTPException
+from google.auth.exceptions import GoogleAuthError, TransportError
+from google.auth.transport.requests import Request
+from google.oauth2.id_token import verify_oauth2_token
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
+
 from app.core.config import get_settings
-from app.core.database import get_db
-from app.core.dependencies import obter_http_client
+from app.core.dependencies import Banco, UsuarioAtivo
 from app.models import Usuario
-from app.schemas.auth import TokenGoogleRequest, LoginResponse, UsuarioPerfil
+from app.schemas.auth import LoginResponse, TokenGoogleRequest, UsuarioPerfil
 
 router = APIRouter(prefix="/auth", tags=["Autenticação"])
 settings = get_settings()
 
-@router.post("/google", response_model=LoginResponse, summary="Autenticação com Google Sign-In")
-async def login_google(
-    payload: TokenGoogleRequest,
-    client: httpx.AsyncClient = Depends(obter_http_client),
-):
-    """Valida o token JWT no endpoint oficial do Google OAuth2."""
-    url = f"https://oauth2.googleapis.com/tokeninfo?id_token={payload.credential}"
+
+def iniciar_sessao(db: Banco, usuario: Usuario) -> LoginResponse:
+    agora = datetime.now(timezone.utc)
+    prazo = timedelta(hours=settings.VISITANTE_TTL_HOURS if usuario.is_visitante else 24)
+    usuario.sessao_id = uuid.uuid4().hex
+    token = jwt.encode(
+        {
+            "iss": "guia-turista",
+            "sub": usuario.user_id,
+            "jti": usuario.sessao_id,
+            "iat": agora,
+            "exp": agora + prazo,
+        },
+        settings.SECRET_KEY,
+        algorithm="HS256",
+    )
+    db.add(usuario)
     try:
-        resp = await client.get(url, timeout=5.0)
-        if resp.status_code != 200:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Token Google inválido ou expirado.",
-            )
-        dados = resp.json()
-        sub = dados.get("sub")
-        nome = dados.get("name", "Usuário Google")
-        email = dados.get("email")
-        picture = dados.get("picture")
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "Conflito ao registrar conta.") from None
+    perfil = UsuarioPerfil.model_validate(usuario)
+    perfil.expira_em_segundos = int(prazo.total_seconds())
+    return LoginResponse(token=token, usuario=perfil)
 
-        perfil = UsuarioPerfil(
-            user_id=f"google_{sub}",
-            nome=nome,
-            email=email,
-            foto_url=picture,
-            is_visitante=False,
-        )
-        return LoginResponse(
-            token=f"jwt_mock_{sub}",
-            usuario=perfil,
-            mensagem="Autenticação Google realizada com sucesso.",
-        )
-    except HTTPException:
-        raise
-    except Exception as exc:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Erro ao validar token Google: {exc}",
-        )
 
-@router.post("/visitante", response_model=LoginResponse, summary="Gera sessão temporária de visitante")
-async def login_visitante(db: Annotated[Session, Depends(get_db)]):
-    """Emite um perfil volátil de visitante com TTL de 2 horas."""
-    guest_uuid = uuid.uuid4().hex[:8]
-    user_id = f"guest_{guest_uuid}"
-    expira_em = settings.VISITANTE_TTL_HOURS * 3600
+@router.post("/google", response_model=LoginResponse, summary="Entrar com Google")
+def login_google(payload: TokenGoogleRequest, db: Banco):
+    if not settings.GOOGLE_CLIENT_ID:
+        raise HTTPException(503, "Login Google não configurado.")
+    try:
+        dados = verify_oauth2_token(payload.credential, Request(), settings.GOOGLE_CLIENT_ID)
+    except TransportError:
+        raise HTTPException(503, "Google indisponível.") from None
+    except (ValueError, GoogleAuthError):
+        raise HTTPException(401, "Credencial Google inválida.") from None
+    if not dados.get("sub") or dados.get("email_verified") is not True:
+        raise HTTPException(401, "Conta Google não verificada.")
+    uid = f"google_{dados['sub']}"
+    usuario = db.scalar(select(Usuario).where(Usuario.user_id == uid))
+    if usuario is None:
+        usuario = Usuario(user_id=uid, nome="Usuário Google")
+    usuario.nome = (dados.get("name") or "Usuário Google")[:120]
+    usuario.email = dados.get("email")
+    usuario.foto_url = dados.get("picture")
+    return iniciar_sessao(db, usuario)
 
-    usuario_db = Usuario(
-        user_id=user_id,
-        nome="Viajante Visitante",
-        email=None,
-        foto_url=None,
-        is_visitante=True,
+
+@router.post("/visitante", response_model=LoginResponse, summary="Criar sessão temporária")
+def login_visitante(db: Banco):
+    return iniciar_sessao(
+        db,
+        Usuario(
+            user_id=f"guest_{uuid.uuid4().hex}",
+            nome="Viajante Visitante",
+            is_visitante=True,
+        ),
     )
-    db.add(usuario_db)
+
+
+@router.post("/logout", summary="Revogar sessão")
+def logout(db: Banco, usuario: UsuarioAtivo):
+    usuario.sessao_id = None
     db.commit()
-    db.refresh(usuario_db)
-
-    perfil = UsuarioPerfil(
-        user_id=user_id,
-        nome="Viajante Visitante",
-        email=None,
-        foto_url=None,
-        is_visitante=True,
-        expira_em_segundos=expira_em,
-    )
-    return LoginResponse(
-        token=f"guest_token_{guest_uuid}",
-        usuario=perfil,
-        mensagem=f"Sessão de visitante iniciada com validade de {settings.VISITANTE_TTL_HOURS} horas.",
-    )
-
-@router.post("/logout", summary="Encerramento seguro de sessão")
-async def logout():
-    return {"status": "ok", "mensagem": "Sessão encerrada com sucesso."}
+    return {"status": "ok"}

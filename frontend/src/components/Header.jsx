@@ -1,4 +1,6 @@
-import React from 'react';
+import { useRef, useEffect } from 'react';
+import { ChevronDown, Compass, Globe2, Moon, Sun, UserRound, Luggage } from 'lucide-react';
+import { GOOGLE_CLIENT_ID } from '../config';
 import { useSessionTimer } from '../hooks/useSessionTimer';
 
 export default function Header({
@@ -6,96 +8,137 @@ export default function Header({
   googleSalvo,
   theme,
   onToggleTheme,
+  onLoginGoogle,
   onMudarVisitante,
   onRestaurarGoogle,
   onLogout,
+  idioma,
+  idiomas = [],
+  onIdioma,
+  pagina,
+  navegar,
 }) {
   const { formatado } = useSessionTimer(usuario);
-
+  const botao = useRef(null);
+  const conta = useRef(null);
+  useEffect(() => {
+    if (!GOOGLE_CLIENT_ID || !botao.current || !onLoginGoogle) return;
+    const script = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
+    function iniciar() {
+      const id = window.google?.accounts?.id;
+      if (!id || !botao.current) return;
+      id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: onLoginGoogle });
+      id.renderButton(botao.current, { type: 'standard', size: 'large', width: 238 });
+    }
+    iniciar();
+    script?.addEventListener('load', iniciar);
+    return () => script?.removeEventListener('load', iniciar);
+  }, [onLoginGoogle]);
+  useEffect(() => {
+    function fora(e) {
+      if (!conta.current?.contains(e.target)) conta.current.open = false;
+    }
+    document.addEventListener('pointerdown', fora);
+    document.addEventListener('focusin', fora);
+    return () => {
+      document.removeEventListener('pointerdown', fora);
+      document.removeEventListener('focusin', fora);
+    };
+  }, []);
   return (
-    <header className="header-topbar" role="banner">
-      <div className="header-brand">
-        <svg width="28" height="28" viewBox="0 0 100 100" fill="none" aria-hidden="true" focusable="false">
-          <circle cx="50" cy="50" r="45" fill="var(--accent-primary)" />
-          <path d="M50 20 L60 45 L85 45 L65 60 L72 85 L50 70 L28 85 L35 60 L15 45 L40 45 Z" fill="var(--accent-primary-text)" />
-        </svg>
-        <span>Guia do Turista Brasil</span>
-        <span className="badge badge-info" style={{ fontSize: '0.7rem' }}>v2.0 ASGI</span>
+    <header className="top">
+      <div className="wrap bar">
+        <a href="#planejar" className="brand" onClick={() => navegar('planejar')}>
+          <img src="/favicon.svg" alt="" width="42" height="42" />
+          Guia do Turista
+        </a>
+        <nav aria-label="Navegação principal">
+          {['planejar', 'viagens'].map((id, i) => (
+            <a
+              key={id}
+              href={'#' + id}
+              aria-current={pagina === id ? 'page' : undefined}
+              onClick={() => navegar(id)}
+            >
+              {i ? <Luggage /> : <Compass />}
+              {i ? 'Minhas viagens' : 'Planejar'}
+            </a>
+          ))}
+        </nav>
+        <div className="tools">
+          <label className="lang" title="Idioma do roteiro">
+            <Globe2 />
+            <span>{idioma}</span>
+            <ChevronDown size={15} />
+            <select
+              aria-label="Idioma do roteiro"
+              value={idioma}
+              onChange={(e) => onIdioma(e.target.value)}
+            >
+              {idiomas.map((i) => (
+                <option key={i.codigo} value={i.codigo}>
+                  {i.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            className="icon"
+            onClick={onToggleTheme}
+            aria-label="Alternar Tema Claro/Escuro"
+            title="Alternar tema"
+            aria-pressed={theme === 'dark'}
+          >
+            {theme === 'dark' ? <Sun /> : <Moon />}
+          </button>
+          <details
+            ref={conta}
+            className="account"
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                conta.current.open = false;
+                conta.current.querySelector('summary').focus();
+              }
+            }}
+          >
+            <summary aria-label="Minha conta">
+              <span className="avatar">
+                <UserRound />
+              </span>
+              <span>{usuario?.is_visitante ? 'Visitante' : usuario?.nome?.split(' ')[0]}</span>
+              <ChevronDown size={16} />
+            </summary>
+            <div className="account-panel">
+              <strong>{usuario?.nome}</strong>
+              {usuario?.is_visitante ? (
+                <>
+                  <p>Sessão temporária · {formatado}</p>
+                  {googleSalvo && (
+                    <button className="btn-outline" onClick={onRestaurarGoogle}>
+                      Voltar para {googleSalvo.nome}
+                    </button>
+                  )}
+                  {GOOGLE_CLIENT_ID && (
+                    <>
+                      <p>Entre antes de planejar para acessar as viagens em outra sessão.</p>
+                      <div ref={botao} />
+                    </>
+                  )}
+                </>
+              ) : (
+                <>
+                  <button className="btn-outline" onClick={onMudarVisitante}>
+                    Usar como visitante
+                  </button>
+                  <button className="btn-outline" onClick={onLogout}>
+                    Sair
+                  </button>
+                </>
+              )}
+            </div>
+          </details>
+        </div>
       </div>
-
-      <nav className="header-actions" aria-label="Barra de comandos">
-        {/* Alternador de Tema */}
-        <button
-          type="button"
-          onClick={onToggleTheme}
-          className="btn-outline"
-          title="Alternar Tema Claro/Escuro"
-          aria-label="Alternar Tema Claro/Escuro"
-          aria-pressed={theme === 'dark'}
-        >
-          {theme === 'dark' ? '☀️ Claro' : '🌙 Escuro'}
-        </button>
-
-        {/* Sessão do Usuário */}
-        {usuario?.is_visitante ? (
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
-            <span className="badge badge-warning" title="Sessão Temporária de Visitante">
-              Visitante ({formatado})
-            </span>
-            {googleSalvo && (
-              <button
-                type="button"
-                onClick={onRestaurarGoogle}
-                className="btn-outline"
-                style={{ borderColor: 'var(--accent-primary)', color: 'var(--accent-primary)' }}
-                title={`Retomar conta ${googleSalvo.nome}`}
-              >
-                Voltar para {googleSalvo.nome.split(' ')[0]}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                // Simulação de login Google para apresentação
-                const mockGoogle = {
-                  user_id: 'google_1029384756',
-                  nome: 'Micael Aluno',
-                  email: 'micael@ufpi.edu.br',
-                  is_visitante: false,
-                };
-                window.dispatchEvent(new CustomEvent('login_google_mock', { detail: mockGoogle }));
-              }}
-              className="btn-outline"
-              title="Conectar com Google"
-            >
-              🔑 Google Sign-In
-            </button>
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '0.875rem', fontWeight: 600 }}>
-              👤 {usuario?.nome}
-            </span>
-            <button
-              type="button"
-              onClick={onMudarVisitante}
-              className="btn-outline"
-              title="Trocar para modo visitante sem desconectar"
-            >
-              Usar como Visitante
-            </button>
-            <button
-              type="button"
-              onClick={onLogout}
-              className="btn-outline"
-              style={{ color: 'var(--accent-danger)', borderColor: 'var(--accent-danger)' }}
-              title="Encerrar sessão"
-            >
-              Sair
-            </button>
-          </div>
-        )}
-      </nav>
     </header>
   );
 }

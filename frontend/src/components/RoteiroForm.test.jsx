@@ -10,8 +10,12 @@ describe('Componente RoteiroForm', () => {
     expect(screen.getByLabelText(/UF de Origem/i)).toBeDefined();
     expect(screen.getByLabelText(/Município de Destino/i)).toBeDefined();
     expect(screen.getByLabelText(/UF de Destino/i)).toBeDefined();
-    expect(screen.getByText(/Combustão/i)).toBeDefined();
-    expect(screen.getByText(/100% Elétrico/i)).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Ajustar veículo' }));
+    expect(screen.getByRole('button', { name: 'Combustão' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: '100% Elétrico' })).toBeVisible();
   });
 
   it('desabilita o botão de planejar quando o formulário está carregando (prevenção de duplo clique)', () => {

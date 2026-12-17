@@ -1,76 +1,85 @@
-import React from 'react';
+import { useRef, useState } from 'react';
+import { Luggage, Trash2, ArrowRight } from 'lucide-react';
 
 export default function HistoricoViagens({
   viagens,
-  roteiroAtual,
   onSelecionar,
   onExcluir,
+  erro,
+  tentar,
+  carregando,
+  planejar,
 }) {
-  if (!viagens || viagens.length === 0) {
-    return (
-      <div className="card" style={{ marginTop: '1rem', textAlign: 'center', padding: '1rem' }}>
-        <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-          Nenhuma viagem salva no histórico deste usuário.
-        </span>
-      </div>
-    );
-  }
-
+  const dialog = useRef(null);
+  const [alvo, setAlvo] = useState(null);
   return (
-    <div className="card" style={{ marginTop: '1rem' }}>
-      <h3 style={{ fontSize: '0.95rem', fontWeight: 700, marginBottom: '0.75rem' }}>
-        📂 Minhas Viagens Salvas ({viagens.length})
-      </h3>
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', maxHeight: '280px', overflowY: 'auto' }}>
-        {viagens.map((v) => {
-          const selecionado = roteiroAtual?.id === v.id;
-          return (
-            <div
-              key={v.id}
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '0.6rem 0.75rem',
-                borderRadius: 'var(--radius-sm)',
-                background: selecionado ? 'var(--bg-tertiary)' : 'var(--bg-secondary)',
-                border: `1px solid ${selecionado ? 'var(--accent-primary)' : 'var(--border-color)'}`,
-                cursor: 'pointer',
-              }}
-              onClick={() => onSelecionar(v)}
-            >
-              <div>
-                <div style={{ fontSize: '0.85rem', fontWeight: 600 }}>
-                  {v.origem?.split('-')[0]?.trim()} ➔ {v.destino?.split('-')[0]?.trim()}
-                </div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                  {v.rota?.distancia_km} km • R$ {v.custos?.custo_total?.toFixed(2)}
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onExcluir(v.id);
-                }}
-                className="btn-outline"
-                style={{
-                  padding: '0.2rem 0.5rem',
-                  fontSize: '0.75rem',
-                  color: 'var(--accent-danger)',
-                  borderColor: 'transparent',
-                }}
-                title="Excluir viagem"
-                aria-label={`Excluir viagem para ${v.destino}`}
-              >
-                🗑️
-              </button>
-            </div>
-          );
-        })}
+    <section className="wrap trips">
+      <div className="section-title">
+        <h1>Minhas viagens</h1>
+        <button onClick={planejar}>
+          Planejar viagem <ArrowRight />
+        </button>
       </div>
-    </div>
+      {carregando ? (
+        <p role="status">Buscando viagens…</p>
+      ) : erro ? (
+        <div role="alert">
+          Não foi possível carregar suas viagens.{' '}
+          <button className="btn-outline" onClick={tentar}>
+            Tentar novamente
+          </button>
+        </div>
+      ) : !viagens.length ? (
+        <div className="empty">
+          <Luggage size={48} />
+          <h2>Seu primeiro roteiro começa aqui</h2>
+          <p>As viagens que você planejar ficam salvas nesta conta ou sessão de visitante.</p>
+          <button className="go" onClick={planejar}>
+            Criar roteiro <ArrowRight />
+          </button>
+        </div>
+      ) : (
+        <ul>
+          {viagens.map((v) => (
+            <li key={v.id}>
+              <button className="open-trip" onClick={() => onSelecionar(v)}>
+                <strong>
+                  {v.origem} → {v.destino}
+                </strong>
+                <span>
+                  {v.rota?.distancia_km} km ·{' '}
+                  {v.custos?.custo_total?.toLocaleString('pt-BR', {
+                    style: 'currency',
+                    currency: 'BRL',
+                  })}
+                </span>
+              </button>
+              <button
+                className="icon"
+                aria-label={'Excluir viagem para ' + v.destino}
+                onClick={() => {
+                  setAlvo(v);
+                  dialog.current.showModal();
+                }}
+              >
+                <Trash2 />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <dialog ref={dialog} aria-labelledby="excluir">
+        <h2 id="excluir">Excluir viagem?</h2>
+        <p>
+          O roteiro de {alvo?.origem} para {alvo?.destino} será removido permanentemente.
+        </p>
+        <form method="dialog">
+          <button className="btn-outline">Cancelar</button>
+          <button className="btn-primary" onClick={() => onExcluir(alvo.id)}>
+            Excluir viagem
+          </button>
+        </form>
+      </dialog>
+    </section>
   );
 }

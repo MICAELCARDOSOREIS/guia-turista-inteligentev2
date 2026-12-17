@@ -2,6 +2,7 @@
  * Cliente HTTP assíncrono para consumo da API REST e leitor de fluxos SSE via Fetch API.
  */
 
+import { sessaoAtual } from './visitanteStorage';
 import { API_BASE_URL } from '../config';
 
 let idiomaAtual = 'pt-BR';
@@ -21,9 +22,10 @@ export function getIdiomaApi() {
  */
 async function request(endpoint, options = {}, userId = 'guest_anonimo', idioma = idiomaAtual) {
   const url = `${API_BASE_URL}${endpoint}`;
+  const token = sessaoAtual()?.token;
   const headers = {
     'Content-Type': 'application/json',
-    'X-User-Id': userId,
+    ...(token && { Authorization: 'Bearer ' + token }),
     'Accept-Language': idioma || idiomaAtual,
     ...(options.headers || {}),
   };
@@ -32,6 +34,9 @@ async function request(endpoint, options = {}, userId = 'guest_anonimo', idioma 
   const response = await fetch(url, { ...options, headers });
   const duracaoFrontMs = Math.round(performance.now() - inicio);
 
+  if (response.status === 401 && token && token === sessaoAtual()?.token) {
+    window.dispatchEvent(new Event('guia:sessao-invalida'));
+  }
   if (!response.ok) {
     let erroDetalhe = 'Erro ao processar requisição';
     try {
@@ -127,7 +132,6 @@ export async function reportarErroDlqApi(payload, userId = 'guest_anonimo') {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-User-Id': userId,
         'Accept-Language': idiomaAtual,
       },
       body: JSON.stringify({

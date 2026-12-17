@@ -1,51 +1,22 @@
-/**
- * Gerenciador de armazenamento local para suporte a sessão híbrida não destrutiva.
- */
+const ativa = 'guia.sessao';
+const anterior = 'guia.google';
 
-const CHAVE_VISITANTE = 'guia_turista_visitante_session';
-const CHAVE_GOOGLE_SALVO = 'guia_turista_saved_google_user';
-const CHAVE_HISTORICO_LOCAL = 'guia_turista_viagens_cache';
+function ler(chave) {
+  const sessao = JSON.parse(sessionStorage.getItem(chave) || 'null');
+  if (sessao?.usuario.expiraEm > Date.now()) return sessao;
+  sessionStorage.removeItem(chave);
+  return null;
+}
 
-export const visitanteStorage = {
-  salvarSessaoVisitante(usuario) {
-    try {
-      localStorage.setItem(CHAVE_VISITANTE, JSON.stringify(usuario));
-    } catch (_) {}
-  },
+export const sessaoAtual = () => ler(ativa);
+export const contaSalva = () => ler(anterior);
+export const limparSessao = () => sessionStorage.removeItem(ativa);
 
-  obterSessaoVisitante() {
-    try {
-      const data = localStorage.getItem(CHAVE_VISITANTE);
-      return data ? JSON.parse(data) : null;
-    } catch (_) {
-      return null;
-    }
-  },
-
-  limparSessaoVisitante() {
-    try {
-      localStorage.removeItem(CHAVE_VISITANTE);
-    } catch (_) {}
-  },
-
-  salvarUsuarioGoogle(usuario) {
-    try {
-      localStorage.setItem(CHAVE_GOOGLE_SALVO, JSON.stringify(usuario));
-    } catch (_) {}
-  },
-
-  obterUsuarioGoogleSalvo() {
-    try {
-      const data = localStorage.getItem(CHAVE_GOOGLE_SALVO);
-      return data ? JSON.parse(data) : null;
-    } catch (_) {
-      return null;
-    }
-  },
-
-  limparUsuarioGoogleSalvo() {
-    try {
-      localStorage.removeItem(CHAVE_GOOGLE_SALVO);
-    } catch (_) {}
-  },
-};
+export function ativar(sessao) {
+  const atual = sessaoAtual();
+  if (sessao.usuario.is_visitante && atual && !atual.usuario.is_visitante) {
+    sessionStorage.setItem(anterior, JSON.stringify(atual));
+  }
+  if (!sessao.usuario.is_visitante) sessionStorage.removeItem(anterior);
+  sessionStorage.setItem(ativa, JSON.stringify(sessao));
+}

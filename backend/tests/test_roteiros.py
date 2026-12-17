@@ -42,8 +42,7 @@ async def test_planejar_roteiro_concorrencia_e_tempo(async_client: AsyncClient):
         "dias_estadia": 2,
         "estilo_viagem": "Cultural"
     }
-    headers = {"X-User-Id": "usuario_teste_asgi"}
-    res = await async_client.post("/api/v1/roteiros/planejar", json=payload, headers=headers)
+    res = await async_client.post("/api/v1/roteiros/planejar", json=payload)
     assert res.status_code == 200
     assert "X-Process-Time" in res.headers
     dados = res.json()
@@ -53,6 +52,8 @@ async def test_planejar_roteiro_concorrencia_e_tempo(async_client: AsyncClient):
     assert "custos" in dados
     assert "paradas_recarga" in dados
     assert "guia" in dados
+    historico = await async_client.get("/api/v1/roteiros/minhas-viagens")
+    assert historico.json() == [dados]
 
 @pytest.mark.asyncio
 async def test_bloqueio_concorrente_http_409(async_client: AsyncClient):
@@ -68,12 +69,11 @@ async def test_bloqueio_concorrente_http_409(async_client: AsyncClient):
         "dias_estadia": 2,
         "estilo_viagem": "Cultural"
     }
-    headers = {"X-User-Id": "usuario_duplo_clique"}
     
     # Disparamos duas requisições simultâneas para simular duplo clique
     res1, res2 = await asyncio.gather(
-        async_client.post("/api/v1/roteiros/planejar", json=payload, headers=headers),
-        async_client.post("/api/v1/roteiros/planejar", json=payload, headers=headers),
+        async_client.post("/api/v1/roteiros/planejar", json=payload),
+        async_client.post("/api/v1/roteiros/planejar", json=payload),
         return_exceptions=True
     )
     

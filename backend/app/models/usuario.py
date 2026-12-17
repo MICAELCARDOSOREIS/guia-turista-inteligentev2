@@ -18,6 +18,7 @@ class Usuario(Base):
     email: Mapped[str | None] = mapped_column(String(255), unique=True, default=None)
     foto_url: Mapped[str | None] = mapped_column(String(500), default=None)
     is_visitante: Mapped[bool] = mapped_column(Boolean, default=False)
+    sessao_id: Mapped[str | None] = mapped_column(String(32), default=None)
     criado_em: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), init=False, server_default=func.now()
     )
